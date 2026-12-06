@@ -16,6 +16,23 @@ to a laptop. The laptop shows the car **live in Aaron-style 3D** in a browser da
             laptop: python bridge.py  ──►  http://localhost:8765  (Track / Developer / Simulator)
 ```
 
+> ## ⚠️ Status: not tested on real hardware yet
+>
+> **None of the board code has run on the real boards yet.** It compiles, but nobody has seen the car measure distances or post a position.
+>
+> | Part | Status |
+> |---|---|
+> | `beacon_A0/A1/A2`, `car_uwb_wifi`, `relay_test` | ✅ **Compile** (esp32 core 4.0.0, ESP32 Dev Module). ❌ **Never run on a board** |
+> | Ranging (Makerfabs DW3000 code) | Radio code is Makerfabs' own example, but our change (200 ms cycle, 3 beacons instead of 8) is **untested** |
+> | Position math | Aaron's solver: his 25 Python + 10 JS tests pass, and the car's `AT+RANGE` line format was checked against his parser (replay gives the expected (100, 99.5) cm). **Not yet run on the ESP32 with real distances** |
+> | Wi-Fi car → laptop | Message handling tested only against a **fake car on the laptop**. `iot_link.h` has **never run on a real board**, and its Wi-Fi connect logic was changed to non-blocking (untested) |
+> | Barometer (LPS22) | Aaron's code, **not wired or tested** on this board (GPIO 21/22) |
+> | Dashboard (`bridge.py` + `dashboard.html`) | ✅ Tested in the browser with the **simulated car** (`--sim`): Track / Developer / Simulator views, beacon placing, pins, signal-lost state. **Not yet with a real car** |
+>
+> **First real test:** upload `beacon_A0`–`A2` and `car_uwb_wifi`, power all 4, open the car's Serial Monitor (115200) and look for `mask:07` lines
+> and `{"type":"position","status":"ok",...}`. Then run `python bridge.py` and check the car shows up on the dashboard.
+> Please update this box when that works (or post what you see if it doesn't).
+
 **Get the code:** `git clone https://github.com/Hridanknaks/Team15-IoT` (or on GitHub: **Code → Download ZIP**, then unzip).
 
 Detailed step-by-step instructions with checkboxes and troubleshooting: **[SETUP_GUIDE.md](SETUP_GUIDE.md)**.
