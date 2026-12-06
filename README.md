@@ -16,6 +16,8 @@ to a laptop. The laptop shows the car **live in Aaron-style 3D** in a browser da
             laptop: python bridge.py  ──►  http://localhost:8765  (Track / Developer / Simulator)
 ```
 
+**Get the code:** `git clone https://github.com/Hridanknaks/Team15-IoT` (or on GitHub: **Code → Download ZIP**, then unzip).
+
 Detailed step-by-step instructions with checkboxes and troubleshooting: **[SETUP_GUIDE.md](SETUP_GUIDE.md)**.
 Wire format between car and laptop: **[MESSAGE_FORMAT.md](MESSAGE_FORMAT.md)**.
 
@@ -69,7 +71,7 @@ Its `arduino/mauwb_position` sketch is for Makerfabs *MaUWB* (AT-command) boards
 |---|---|
 | Arduino IDE 2 | arduino.cc/en/software |
 | ESP32 boards | IDE: **Tools → Board → Boards Manager → "esp32" by Espressif** (tested with **4.0.0**) |
-| DW3000 library | Download https://github.com/Makerfabs/Makerfabs-ESP32-UWB-DW3000 (Code → Download ZIP), copy its **`Dw3000`** folder into `Documents\Arduino\libraries\`, restart the IDE. (Already done on Hridank's PC.) |
+| DW3000 library | Download https://github.com/Makerfabs/Makerfabs-ESP32-UWB-DW3000 (Code → Download ZIP), copy its **`Dw3000`** folder into `Documents\Arduino\libraries\`, restart the IDE. |
 | Board to select | **Tools → Board → esp32 → ESP32 Dev Module** (for all 4 boards) |
 | Python | 3.8 or newer. The dashboard needs **no** extra packages |
 | Node.js (optional) | only for Aaron's simulator tests / rebuild |
@@ -208,3 +210,19 @@ Known-good sizes (esp32 core 4.0.0): beacons ~23 % flash, car ~78 % flash, relay
 **Common failures**: `stale_no_beacon_A0` = A0 off/out of range or timing constants differ · `mask` not `07` = a beacon is missing
 (`03` no A2, `05` no A1, `06` no A0) · `IDLE FAILED` = wrong board selected · car never says `laptop found` = different hotspot or
 Windows firewall blocking Python. More in [SETUP_GUIDE.md](SETUP_GUIDE.md#troubleshooting).
+
+---
+
+## 9. Problems we already hit (and the fixes)
+
+| What you see | What it means | Fix |
+|---|---|---|
+| Upload: `cannot execute upload tool ... esptool_py.1.0/esptool.exe: The system cannot find the path specified` | The IDE wants a different esptool version than the one installed | Boards Manager: remove + reinstall **esp32 by Espressif**. Or unzip `%LOCALAPPDATA%\Arduino15\staging\packages\esptool-v5.1.0-windows-amd64.zip` (its `esptool-windows-amd64` contents) into `%LOCALAPPDATA%\Arduino15\packages\esp32	ools\esptool_py.1.0\` |
+| Compile: hundreds of `ld.exe ... core.a ... bad reloc symbol index` / `unsupported binding` lines | Arduino's build cache got corrupted (usually two compiles at once, e.g. IDE + arduino-cli) | Close other builds, delete `%LOCALAPPDATA%rduino\sketches\<folder of that sketch>` (and the newest `%LOCALAPPDATA%rduino\cores\<id>` made by the failed build), compile again. The first build after that takes a few minutes |
+| Serial Monitor prints only `TX Frame Sent` every 0.5 s | The board still runs a Makerfabs demo (`ex_01a_simple_tx`), not our code | Upload `car_uwb_wifi` (car) or `beacon_A0/1/2` (beacons) to it |
+| `Access to the port 'COMx' is denied` | Another program has the port open (usually the IDE's Serial Monitor) | Close that Serial Monitor / program, then retry |
+| `Could not open COMx ... doesn't exist` | Board unplugged or it got a new COM number | Re-plug, check **Tools → Port** (or `arduino-cli board list`) |
+| Upload hangs at `Connecting...` | Board didn't enter download mode | Hold **FLASH/BOOT**, tap **RST**, release, upload again. Try another USB-C cable (some are charge-only) |
+| Car prints `stale_no_beacon_A0` | Car isn't receiving beacon A0's timing signal | Power A0 (it's the timing master); same `TDMA_FRAME_MS` in every sketch |
+| Car: `mask:01` / `03` / `05` / `06` | Only some beacons answered | `01` only A0 heard (A1, A2 off), `03` no A2, `05` no A1, `06` no A0. A position needs all 3 (`07`) |
+| Dashboard moves a car although nothing is on | The bridge was started with `--sim` (purple **Simulation** chip) | Stop it (Ctrl+C) and run `python bridge.py` without `--sim` |
