@@ -1,0 +1,958 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Team 15 · Find the lost car</title>
+<style>
+/* Colours, type and layout follow Aaron's Localization Lab (ese-1110-final-project/standalone.css + styles.css). */
+:root {
+  color-scheme: dark; --font-size-base: 14px; --background: #0b121a; --foreground: #e4edf5;
+  --card: #111e2a; --card-foreground: #e4edf5; --muted: #1c2b39; --muted-foreground: #a5b7c8;
+  --primary: #e4edf5; --primary-foreground: #0b121a; --accent: #1a3440; --accent-foreground: #e4edf5;
+  --border: #2b3b49; --input: #2b3b49; --ring: #72e3c0; --destructive: #ffa898;
+  --viz-series-1: #72e3c0; --viz-series-2: #ffbd72; --viz-series-3: #80b8ec; --viz-series-4: #bdacff;
+  --gap: 14px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 22px 26px; background: var(--background); color: var(--foreground); font: 400 14px/1.55 'Segoe UI', system-ui, sans-serif; }
+main { max-width: 1480px; margin: 0 auto; }
+h2 { font-size: 24px; font-weight: 500; line-height: 1.3; margin: 0; } h3 { font-size: 14px; font-weight: 500; margin: 0 0 7px; }
+.text-small { font-size: 12px; } .text-muted { color: var(--muted-foreground); } .text-destructive { color: var(--destructive); }
+.tabular-nums { font-variant-numeric: tabular-nums; }
+.btn { appearance: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; background: var(--muted); color: var(--foreground); border: 1px solid var(--border); border-radius: 7px; padding: 8px 14px; font: inherit; cursor: pointer; }
+.btn:hover { background: var(--accent); } .btn-primary { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); font-weight: 500; }
+.btn-primary:hover { background: #ffffff; } .btn-ghost { background: transparent; } .btn-sm { padding: 3px 9px; font-size: 12px; }
+.btn:disabled { opacity: .45; cursor: default; }
+button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+.form-select, .form-control { display: block; width: 100%; background: var(--background); color: var(--foreground); border: 1px solid var(--border); padding: 7px 8px; border-radius: 6px; font: inherit; }
+input.num { width: 78px; display: inline-block; padding: 5px 7px; }
+.form-check { display: inline-flex; gap: 7px; align-items: center; margin: 6px 14px 0 0; cursor: pointer; }
+.form-check-input { accent-color: var(--viz-series-1); width: 15px; height: 15px; }
+.table { width: 100%; border-collapse: collapse; font-size: 12px; } .table th { font-weight: 500; color: var(--muted-foreground); }
+.table th, .table td { text-align: left; padding: 8px 3px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.table .text-end { text-align: right; font-variant-numeric: tabular-nums; }
+summary { cursor: pointer; }
+
+/* header */
+.top { display: flex; align-items: center; gap: var(--gap); flex-wrap: wrap; margin-bottom: var(--gap); }
+.kicker { letter-spacing: .12em; text-transform: uppercase; margin-bottom: 4px; }
+.title { flex: 1; min-width: 220px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.seg button { appearance: none; border: 0; background: transparent; color: var(--muted-foreground); padding: 7px 15px; font: inherit; font-weight: 500; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--border); }
+.seg button.on { background: var(--primary); color: var(--primary-foreground); }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; width: 100%; }
+.chip { padding: 2px 10px; border-radius: 11px; border: 1px solid var(--border); font-size: 12px; color: var(--muted-foreground); white-space: nowrap; }
+.chip::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--muted-foreground); margin-right: 6px; vertical-align: 1px; }
+.chip.ok { color: var(--viz-series-1); border-color: #2c5a50; } .chip.ok::before { background: var(--viz-series-1); }
+.chip.warn { color: var(--viz-series-2); border-color: #5c4a30; } .chip.warn::before { background: var(--viz-series-2); }
+.chip.bad { color: var(--destructive); border-color: #5e3a35; } .chip.bad::before { background: var(--destructive); }
+.chip.sim { color: var(--viz-series-4); border-color: #43406a; } .chip.sim::before { background: var(--viz-series-4); }
+
+/* layout like Aaron's sim */
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: calc(var(--gap) * 1.5); align-items: start; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-bottom: 7px; }
+.toolbar .view { margin-left: auto; max-width: 150px; }
+.canvas-wrap { position: relative; width: 100%; }
+.scene { display: block; width: 100%; height: clamp(400px, calc(100vh - 330px), 860px); touch-action: none; cursor: grab; border-radius: 8px; }
+.scene:active { cursor: grabbing; } .scene.pick { cursor: crosshair; }
+.live-pos { position: absolute; top: 9px; left: 11px; max-width: calc(100% - 20px); display: flex; flex-direction: column; gap: 2px; pointer-events: none; }
+.live-pos output { font-size: 15px; }
+.legend { display: flex; gap: var(--gap); flex-wrap: wrap; margin-top: 7px; }
+.legend span { display: inline-flex; align-items: center; gap: 5px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--viz-series-1); }
+.diamond { width: 8px; height: 8px; background: var(--viz-series-2); transform: rotate(45deg); }
+.beam { width: 18px; height: 2px; background: var(--viz-series-3); }
+.pin { width: 8px; height: 8px; border-radius: 50%; background: var(--viz-series-4); }
+.readings { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); margin-top: var(--gap); }
+.reading-value { display: block; margin-top: 4px; font-size: 18px; overflow-wrap: anywhere; }
+.reading-sub { display: block; margin-top: 3px; }
+.telemetry { margin-top: var(--gap); display: flex; justify-content: space-between; gap: var(--gap); flex-wrap: wrap; }
+.sidebar { min-width: 0; }
+.section { margin-bottom: calc(var(--gap) * 1.4); }
+.bid { display: inline-flex; align-items: center; gap: 5px; }
+.bid::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--viz-series-3); }
+.bid.off::before { background: var(--destructive); }
+.coords { display: block; }
+.status { border: 1px solid var(--border); border-left: 4px solid var(--muted-foreground); border-radius: 8px; padding: 12px 14px; background: var(--card); margin-bottom: var(--gap); }
+.status.ok { border-left-color: var(--viz-series-1); } .status.warn { border-left-color: var(--viz-series-2); } .status.bad { border-left-color: var(--destructive); }
+.status .big { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; font-weight: 600; }
+.status.ok .big { color: var(--viz-series-1); } .status.warn .big { color: var(--viz-series-2); } .status.bad .big { color: var(--destructive); }
+.status .where { font-size: 22px; margin-top: 3px; font-variant-numeric: tabular-nums; }
+.row { display: flex; gap: 6px; margin-top: 7px; flex-wrap: wrap; align-items: center; }
+.row > .btn { flex: 1; }
+.kv { display: grid; grid-template-columns: 1fr auto; gap: 3px 12px; font-size: 13px; }
+.kv span { color: var(--muted-foreground); } .kv b { font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; }
+.steps { font-size: 12.5px; color: var(--muted-foreground); margin: 0 0 6px; padding-left: 18px; }
+.live { margin-top: 8px; padding: 7px 10px; background: var(--card); border: 1px solid var(--border); border-radius: 6px; font-size: 13px; }
+.ck { display: grid; grid-template-columns: 22px 1fr; gap: 1px 7px; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+.ck i { font-style: normal; font-weight: 700; text-align: center; border-radius: 50%; width: 19px; height: 19px; line-height: 19px; font-size: 11px; border: 1px solid var(--border); color: var(--muted-foreground); }
+.ck i.ok { color: var(--viz-series-1); border-color: var(--viz-series-1); } .ck i.bad { color: var(--destructive); border-color: var(--destructive); }
+.ck i.warn { color: var(--viz-series-2); border-color: var(--viz-series-2); } .ck i.info { color: var(--viz-series-3); border-color: var(--viz-series-3); }
+.ck small { grid-column: 2; color: var(--muted-foreground); font-size: 12px; }
+details.step { border-top: 1px solid var(--border); padding: 9px 0; }
+details.step > summary { font-weight: 500; }
+details.step > summary .chip { margin-left: 6px; }
+#events { max-height: 190px; overflow: auto; font-size: 12px; }
+.ev { padding: 4px 0; border-bottom: 1px solid var(--border); }
+.ev.warn { color: var(--viz-series-2); } .ev.alert { color: var(--destructive); } .ev.ok { color: var(--viz-series-1); }
+.ev time { color: var(--muted-foreground); margin-right: 6px; font-variant-numeric: tabular-nums; }
+.mark { display: flex; justify-content: space-between; align-items: center; font-size: 13px; padding: 4px 0; border-bottom: 1px solid var(--border); }
+#lab { width: 100%; height: calc(100vh - 150px); min-height: 640px; border: 1px solid var(--border); border-radius: 8px; background: var(--background); }
+#toasts { position: fixed; top: 18px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; z-index: 9; pointer-events: none; }
+.toast { padding: 8px 16px; border-radius: 7px; font-weight: 500; background: var(--card); border: 1px solid var(--border); box-shadow: 0 6px 20px #0008; }
+.toast.warn { color: var(--viz-series-2); } .toast.alert { color: var(--destructive); } .toast.ok { color: var(--viz-series-1); }
+kbd { font: 11px ui-monospace, Consolas, monospace; background: var(--muted); border-radius: 3px; padding: 0 4px; }
+code { background: var(--muted); border-radius: 4px; padding: 1px 5px; }
+#offline { position: fixed; inset: 0; background: rgba(11,18,26,.93); display: flex; align-items: center; justify-content: center; z-index: 20; }
+#offline div { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 22px 26px; max-width: 540px; }
+#offline h3 { color: var(--destructive); font-size: 18px; }
+[hidden] { display: none !important; }
+@media (max-width: 900px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .scene { height: 420px; }
+}
+@media (max-width: 520px) { body { padding: 16px 12px; } .readings { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div class="title">
+      <div class="kicker text-small text-muted">ESE 1110 · Team 15 · Search &amp; rescue</div>
+      <h2>Find the lost car</h2>
+    </div>
+    <span class="seg" role="tablist">
+      <button id="t-track" class="on" title="For the rescue team: where is the car right now?">Track</button>
+      <button id="t-dev" title="Place + measure beacons, calibrate, check accuracy">Developer</button>
+      <button id="t-lab" title="Aaron's simulator: try beacon layouts and noise before placing them">Simulator</button>
+    </span>
+    <div class="chips">
+      <span class="chip" id="c-link">Dashboard…</span>
+      <span class="chip" id="c-car">Car</span>
+      <span class="chip" id="c-pos">Position</span>
+      <span class="chip" id="c-wifi" data-dev hidden>Wi-Fi</span>
+      <span class="chip sim" id="c-sim" hidden>Simulation (fake car)</span>
+    </div>
+  </div>
+
+  <!-- ===================================================================== live 3D view -->
+  <div class="layout" id="live">
+    <div>
+      <div class="toolbar">
+        <button class="btn btn-primary" id="b-pin" title="Save where the car is now (key M)">Pin this location</button>
+        <button class="btn" id="b-ping" title="Car flashes so you can find it (key P)">Ping car</button>
+        <button class="btn" id="b-center" title="Re-centre the camera on the room">Re-centre</button>
+        <select class="form-select view" id="view" aria-label="Camera view">
+          <option value="orbit">3D view</option><option value="top">Top view</option><option value="side">Side view</option>
+        </select>
+      </div>
+      <div class="canvas-wrap">
+        <div class="live-pos">
+          <span class="text-small text-muted" id="lp-title">Car position · centimeters</span>
+          <output class="tabular-nums" id="lp">x — · y —</output>
+        </div>
+        <canvas class="scene" id="scene" role="img" aria-label="3D view of the room: beacons, distance beams and the car's live position. Drag to orbit, scroll to zoom."></canvas>
+      </div>
+      <div class="legend text-small">
+        <span><i class="dot"></i>Car (live)</span>
+        <span><i class="diamond"></i>Last known position / accuracy</span>
+        <span><i class="beam"></i>Distance readings</span>
+        <span><i class="pin"></i>Pinned locations</span>
+      </div>
+      <div class="readings">
+        <div><span class="text-small text-muted">Position · x, y (cm)</span><output class="reading-value tabular-nums" id="r-pos">—</output><span class="reading-sub text-small text-muted" id="r-pos-sub"></span></div>
+        <div><span class="text-small text-muted">Height (barometer)</span><output class="reading-value tabular-nums" id="r-h">—</output><span class="reading-sub text-small text-muted" id="r-h-sub"></span></div>
+        <div><span class="text-small text-muted">Accuracy (RMS)</span><output class="reading-value tabular-nums" id="r-rms">—</output><span class="reading-sub text-small text-muted tabular-nums" id="r-rate"></span></div>
+      </div>
+      <div class="telemetry text-small text-muted tabular-nums"><span id="tm-last">—</span><span id="tm-count">0 fixes</span><span>Room coordinates · centimeters · (0, 0) bottom-left · z up</span></div>
+      <div class="text-small text-muted" id="hint" style="margin-top:6px"></div>
+    </div>
+
+    <aside class="sidebar">
+      <!-- ---------------------------------------------- TRACK -->
+      <div id="pane-track">
+        <div class="status" id="status">
+          <div class="big" id="st-big">Waiting for the car</div>
+          <div class="where" id="st-where"></div>
+          <div class="text-small text-muted" id="st-sub"></div>
+        </div>
+        <div class="section">
+          <h3>Known beacons</h3>
+          <table class="table">
+            <thead><tr><th>Location (cm)</th><th class="text-end">Range</th><th class="text-end">Residual</th></tr></thead>
+            <tbody id="btable"></tbody>
+          </table>
+          <div class="text-small text-muted" style="margin-top:5px">N1 = beacon A0, N2 = A1, N3 = A2</div>
+        </div>
+        <div class="section">
+          <h3>Pinned locations</h3>
+          <div id="marks" class="text-small text-muted">None yet. Press <b>Pin this location</b> or <kbd>M</kbd>.</div>
+        </div>
+        <div class="section">
+          <h3>Alerts</h3>
+          <div id="events"></div>
+        </div>
+        <div class="section text-small">
+          <label class="form-check"><input class="form-check-input" type="checkbox" id="v-trail" checked>Trail</label>
+          <label class="form-check"><input class="form-check-input" type="checkbox" id="v-rings">Distance circles</label>
+          <label class="form-check"><input class="form-check-input" type="checkbox" id="v-sound" checked>Sounds</label>
+        </div>
+      </div>
+
+      <!-- ---------------------------------------------- DEVELOPER -->
+      <div id="pane-dev" hidden>
+        <div class="section">
+          <h3>What has to match real life</h3>
+          <div id="checklist"></div>
+        </div>
+
+        <details class="step">
+          <summary>0 · Plan the beacon spots</summary>
+          <div class="text-small text-muted" style="margin-top:6px">Open <b>Simulator</b> (top) to try layouts and range noise first.
+            Spread the 3 beacons in a wide triangle around the area (never in a line), mounted high with a clear view.</div>
+        </details>
+
+        <details class="step">
+          <summary>1 · Room</summary>
+          <div class="text-small text-muted" style="margin-top:6px">(0, 0) = bottom-left corner. x goes right, y goes up. All cm.</div>
+          <div class="row">
+            Width <input id="room-w" class="form-control num" type="number" step="1" min="0"> ×
+            length <input id="room-h" class="form-control num" type="number" step="1" min="0">
+            <button class="btn btn-sm" id="b-room">Save</button>
+          </div>
+        </details>
+
+        <details class="step" open>
+          <summary>2 · Beacons <span class="chip" id="nsync"></span></summary>
+          <ol class="steps" style="margin-top:6px">
+            <li>Tape-measure each beacon from the (0, 0) corner, or press <b>Place</b> then click the floor in the 3D view.</li>
+            <li>N1 = beacon A0, N2 = A1, N3 = A2 (stickers on the boxes).</li>
+            <li>Save &amp; send: the car uses these numbers for its math.</li>
+          </ol>
+          <table class="table" id="ntable"></table>
+          <div class="row">
+            <button class="btn btn-sm" id="b-nadd">+ Add beacon</button>
+            <button class="btn btn-primary btn-sm" id="b-nsave">Save &amp; send to car</button>
+          </div>
+          <div class="row">
+            <button class="btn btn-sm" id="b-nundo">Undo changes</button>
+            <button class="btn btn-sm" id="b-ncar">Copy the car's positions</button>
+          </div>
+        </details>
+
+        <details class="step">
+          <summary>3 · Distance calibration <span class="chip" id="csync"></span></summary>
+          <ol class="steps" style="margin-top:6px">
+            <li>Hold the car still at a measured distance from one beacon (try 100, 200, 300 cm).</li>
+            <li>Wait until the live reading settles, type the tape-measure distance, Record (averages the last 1 s).</li>
+            <li>2+ distances per beacon, then Send calibration to car.</li>
+          </ol>
+          <div class="row">
+            <select id="cal-node" class="form-select" style="width:auto"></select>
+            true <input id="cal-true" class="form-control num" type="number" step="0.5" min="0"> cm
+            <button class="btn btn-primary btn-sm" id="b-crec">Record</button>
+          </div>
+          <div class="live" id="cal-live">–</div>
+          <table class="table" id="ctable"></table>
+          <div class="text-small text-muted" id="cal-fit" style="margin-top:6px"></div>
+          <div class="row">
+            <button class="btn btn-sm" id="b-csend">Send calibration to car</button>
+            <button class="btn btn-sm" id="b-cclear">Clear this beacon</button>
+          </div>
+        </details>
+
+        <details class="step">
+          <summary>4 · Height (barometer)</summary>
+          <div class="row">Live height <b id="h-live" style="margin:0 6px">–</b> <button class="btn btn-sm" id="b-zero">Zero height here</button></div>
+          <div class="text-small text-muted" id="h-note"></div>
+        </details>
+
+        <details class="step">
+          <summary>5 · Accuracy check</summary>
+          <ol class="steps" style="margin-top:6px">
+            <li>Put the car on a taped spot you measured.</li>
+            <li>Type its x, y (or click that spot on the floor in the 3D view), wait 2 s, Record.</li>
+            <li>Do 3+ spots around the room. Aim for under ~15 cm.</li>
+          </ol>
+          <div class="row">
+            x <input id="ck-x" class="form-control num" type="number" step="0.5">
+            y <input id="ck-y" class="form-control num" type="number" step="0.5">
+            <button class="btn btn-primary btn-sm" id="b-ck">Record</button>
+          </div>
+          <div class="live" id="ck-live">–</div>
+          <table class="table" id="cktable"></table>
+          <div class="text-small text-muted" id="ck-sum" style="margin-top:6px"></div>
+          <div class="row"><button class="btn btn-sm" id="b-ckclear">Clear checks</button></div>
+        </details>
+
+        <details class="step" open>
+          <summary>Live ranges</summary>
+          <div class="text-small text-muted" style="margin-top:6px">Residual = calibrated range minus the distance from the computed position to that beacon. Big residuals = wrong beacon position or a blocked line of sight.</div>
+          <table class="table" id="rtable"></table>
+        </details>
+
+        <details class="step">
+          <summary>Car &amp; link</summary>
+          <div class="kv" id="kv" style="margin-top:6px"></div>
+        </details>
+
+        <details class="step">
+          <summary>Tools</summary>
+          <div class="row">
+            <button class="btn btn-sm" id="b-csv">Export CSV log</button>
+            <button class="btn btn-sm" id="b-clear">Clear trail</button>
+            <button class="btn btn-sm" id="b-reset">Reset all</button>
+          </div>
+          <div class="text-small text-muted" style="margin-top:6px">Alerts and pinned locations are on the Track view.</div>
+        </details>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ===================================================================== Aaron's simulator -->
+  <iframe id="lab" title="Aaron's 3D localization simulator" hidden></iframe>
+</main>
+
+<div id="toasts"></div>
+<div id="offline" hidden>
+  <div>
+    <h3 id="off-title">The bridge isn't running</h3>
+    <p id="off-body">This page talks to <b>bridge.py</b>, and it isn't answering. In a terminal, in the <code>Team15-IoT/bridge</code> folder, run
+      <br><br><code>python bridge.py</code> (real car) or <code>python bridge.py --sim</code> (test)<br><br>
+      then open <b>http://localhost:8765</b>. This page reconnects by itself once the bridge is back.</p>
+  </div>
+</div>
+
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+let S = null, since = 0, firstPoll = true, lastOk = 0;
+let tab = 'track';
+const view = { rings: false, trail: true, sound: true };
+
+/* ================================================================== bridge connection (bridge sends mm) */
+async function poll() {
+  try {
+    const r = await fetch('/api/state?since=' + since, { cache: 'no-store' });
+    S = await r.json();
+    lastOk = Date.now();
+    handleEvents(S.events);
+    updatePanel();
+  } catch (e) { /* bridge not reachable; the chip shows it */ }
+  setTimeout(poll, 150);
+}
+function cmd(o) {
+  return fetch('/api/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) }).catch(() => {});
+}
+
+/* ================================================================== formatting */
+const cm = (mm) => (mm == null || isNaN(mm)) ? '–' : (mm / 10).toFixed(1);
+const cm0 = (mm) => (mm == null || isNaN(mm)) ? '–' : (mm / 10).toFixed(0);
+function ago(s) {
+  if (s == null) return '–';
+  if (s < 2) return 'just now';
+  if (s < 90) return Math.round(s) + ' s ago';
+  if (s < 5400) return Math.round(s / 60) + ' min ago';
+  return Math.round(s / 3600) + ' h ago';
+}
+function clock(s) { s = Math.floor(s); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
+function hhmmss(t) { return new Date(t * 1000).toLocaleTimeString([], { hour12: false }); }
+function chip(id, cls, text) { const el = $(id); el.className = 'chip ' + (cls || ''); el.textContent = text; }
+function setHTML(el, html) { if (el._h !== html) { el.innerHTML = html; el._h = html; } }   // don't rebuild (and eat clicks) every poll
+
+/* ================================================================== alerts */
+let AC = null;
+function beep(freq = 880, dur = 0.12, n = 1) {
+  if (!view.sound) return;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    for (let i = 0; i < n; i++) {
+      const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + i * (dur + 0.07);
+      o.frequency.value = freq; o.connect(g); g.connect(AC.destination);
+      g.gain.setValueAtTime(0.14, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      o.start(t); o.stop(t + dur);
+    }
+  } catch (e) {}
+}
+function toast(level, msg) {
+  const el = document.createElement('div');
+  el.className = 'toast ' + level; el.textContent = msg;
+  $('toasts').appendChild(el);
+  setTimeout(() => el.remove(), 4000);
+}
+function handleEvents(evs) {
+  for (const e of evs) {
+    if (e.id <= since) continue;
+    since = e.id;
+    const d = document.createElement('div');
+    d.className = 'ev ' + e.level;
+    d.innerHTML = `<time>${hhmmss(e.t)}</time>`;
+    d.appendChild(document.createTextNode(e.msg));
+    $('events').prepend(d);
+    if (!firstPoll) {
+      if (e.level === 'alert') { toast('alert', e.msg); beep(1200, 0.1, 3); }
+      else if (e.level === 'warn') { toast('warn', e.msg); beep(440, 0.2, 2); }
+      else if (e.level === 'ok') { toast('ok', e.msg); beep(988, 0.09, 2); }
+    }
+  }
+  while ($('events').children.length > 80) $('events').lastChild.remove();
+  firstPoll = false;
+}
+
+/* ================================================================== side panels */
+function residuals(p, nodes) {
+  const cal = (S.setup && S.setup.cal) || [], fresh = p && p.age <= 2;
+  return nodes.map((n, i) => {
+    const raw = fresh && p.d ? p.d[i] : null, k = cal[i];
+    const corr = raw == null ? null : (k ? k.scale * raw + k.offset : raw);
+    const res = corr == null ? null : corr - Math.hypot(p.x - n[0], p.y - n[1]);
+    return { raw, corr, res };
+  });
+}
+const sgn = (mm) => mm == null ? '—' : (Math.abs(mm) < 0.05 ? '0.0' : (mm > 0 ? '+' : '') + cm(mm)) + ' cm';
+
+function updatePanel() {
+  if (!S) return;
+  const p = S.pose, c = S.car, st = S.stats, fresh = p && p.age <= 2;
+  $('c-sim').hidden = !S.sim;
+  chip('c-car', c.online ? 'ok' : (c.seen ? 'bad' : ''), c.online ? 'Car online' : (c.seen ? 'Car offline' : 'Car not connected'));
+  if (!p) chip('c-pos', 'bad', 'No position yet');
+  else if (!fresh) chip('c-pos', 'bad', 'Position lost');
+  else if (p.pred) chip('c-pos', 'warn', 'Position estimated');
+  else chip('c-pos', 'ok', `Position live · ${st.rate.toFixed(1)} Hz`);
+  if (c.rssi != null && c.online) chip('c-wifi', c.rssi > -65 ? 'ok' : (c.rssi > -78 ? 'warn' : 'bad'), `Wi-Fi ${c.rssi} dBm`);
+  else chip('c-wifi', '', 'Wi-Fi –');
+
+  // status card
+  const card = $('status');
+  if (!c.seen && !p) {
+    card.className = 'status'; $('st-big').textContent = 'Waiting for the car';
+    $('st-where').textContent = ''; $('st-sub').textContent = 'Turn the car on. It joins the same Wi-Fi hotspot as this laptop.';
+  } else if (!p) {
+    card.className = 'status warn'; $('st-big').textContent = 'Car connected · no fix yet';
+    $('st-where').textContent = ''; $('st-sub').textContent = "The car can't hear all 3 beacons yet. Beacon A0 must be on.";
+  } else if (fresh) {
+    card.className = 'status ok'; $('st-big').textContent = 'Car located';
+    $('st-where').textContent = `x ${cm0(p.x)} · y ${cm0(p.y)} cm`;
+    $('st-sub').textContent = `± ${p.rms != null ? cm0(p.rms) : '?'} cm · updated ${ago(p.age)}` + (p.h != null ? ` · height ${cm0(p.h)} cm` : '');
+  } else {
+    card.className = 'status bad'; $('st-big').textContent = 'Signal lost';
+    $('st-where').textContent = `Last seen x ${cm0(p.x)} · y ${cm0(p.y)} cm`;
+    $('st-sub').textContent = ago(p.age) + (c.online ? " · car is online but can't hear the beacons" : ' · car is offline');
+  }
+
+  // readings row (like Aaron's: actual / calculated / error)
+  $('r-pos').textContent = p ? `${cm(p.x)}, ${cm(p.y)}` : '—';
+  $('r-pos-sub').textContent = p ? (fresh ? (p.pred ? 'estimated' : 'measured') : 'last known · ' + ago(p.age)) : '';
+  $('r-h').textContent = p && p.h != null ? `${cm(p.h)} cm` : '—';
+  $('r-h-sub').textContent = S.setup && S.setup.zeroed_at ? 'zeroed ' + hhmmss(S.setup.zeroed_at) : 'not zeroed';
+  $('r-rms').textContent = p && p.rms != null ? `± ${cm(p.rms)} cm` : '—';
+  $('r-rate').textContent = st.rate ? `${st.rate.toFixed(1)} fixes / second` : '';
+  $('tm-last').textContent = p ? 'Last fix ' + hhmmss(S.t - p.age) : 'No fix yet';
+  const heardN = fresh && p.d ? p.d.filter((v) => v != null).length : 0;
+  $('tm-count').textContent = `${st.count} ${st.count === 1 ? 'fix' : 'fixes'} · ${heardN}/${S.nodes.length} beacons`;
+
+  // known beacons table (Aaron's "Known transmitters")
+  const R = residuals(p, S.nodes);
+  setHTML($('btable'), S.nodes.length ? S.nodes.map((n, i) =>
+    `<tr><td><span class="bid${R[i].raw == null ? ' off' : ''}">N${i + 1} · A${i}</span><span class="coords text-muted tabular-nums">${cm0(n[0])}, ${cm0(n[1])}</span></td>` +
+    `<td class="text-end">${R[i].raw == null ? (fresh ? '<span class="text-destructive">not heard</span>' : '—') : cm(R[i].raw) + ' cm'}</td>` +
+    `<td class="text-end">${sgn(R[i].res)}</td></tr>`).join('') : '<tr><td class="text-muted">Waiting for beacon positions…</td></tr>');
+
+  // pinned
+  setHTML($('marks'), S.markers.length
+    ? S.markers.map((m) => `<div class="mark"><span><b>#${m.id}</b> <span class="tabular-nums">${cm0(m.x)}, ${cm0(m.y)} cm</span> <span class="text-muted">${hhmmss(m.t)}</span></span>` +
+                           `<button class="btn btn-ghost btn-sm" data-del="${m.id}" title="Remove">×</button></div>`).join('')
+    : 'None yet. Press <b>Pin this location</b> or <kbd>M</kbd>.');
+
+  // developer: live ranges + car & link
+  setHTML($('rtable'), S.nodes.length
+    ? '<thead><tr><th>Beacon</th><th class="text-end">raw</th><th class="text-end">calibrated</th><th class="text-end">residual</th></tr></thead>' +
+      S.nodes.map((n, i) => `<tr><td><span class="bid${R[i].raw == null ? ' off' : ''}">N${i + 1} · A${i}</span></td><td class="text-end">${cm(R[i].raw)}</td>` +
+        `<td class="text-end">${cm(R[i].corr)}</td><td class="text-end"${R[i].res != null && Math.abs(R[i].res) > 300 ? ' style="color:var(--destructive)"' : ''}>${sgn(R[i].res)}</td></tr>`).join('')
+    : '<tr><td class="text-muted">No beacons yet.</td></tr>');
+  const rows = [
+    ['Fix type', p ? (p.pred ? 'predicted' : 'measured') : '–'],
+    ['Update rate', st.rate ? st.rate.toFixed(1) + ' Hz' : '–'],
+    ['Positions received', st.count],
+    ['Units the car sends', S.unit || '–'],
+    ['Car Wi-Fi signal', c.rssi != null ? c.rssi + ' dBm' : '–'],
+    ['Car Wi-Fi link', c.online ? 'connected' : (c.seen ? 'lost ' + ago(c.age) : 'never connected')],
+    ['Car uptime', c.uptime_s != null ? clock(c.uptime_s) : '–'],
+    ['Battery', c.batt_mv ? (c.batt_mv / 1000).toFixed(2) + ' V' : '–'],
+    ['Distance travelled', (st.distance_mm / 10).toFixed(0) + ' cm'],
+  ];
+  setHTML($('kv'), rows.map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join(''));
+  updateSetup();
+}
+
+/* ================================================================== 3D scene (Aaron's renderer, live data) */
+const canvas = $('scene'), ctx = canvas.getContext('2d');
+const P = { background: [11, 18, 26], foreground: [228, 237, 245], muted: [28, 43, 57], secondary: [165, 183, 200], border: [43, 59, 73],
+            car: [114, 227, 192], estimate: [255, 189, 114], beam: [128, 184, 236], pin: [189, 172, 255], bad: [255, 168, 152] };
+const add = (a, b) => a.map((v, i) => v + b[i]);
+const sub = (a, b) => a.map((v, i) => v - b[i]);
+const mul = (a, s) => a.map((v) => v * s);
+const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unit = (a) => mul(a, 1 / (Math.hypot(...a) || 1));
+const lerp = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+const rgba = (c, alpha = 1) => `rgba(${c.map(Math.round).join(',')},${alpha})`;
+const BEACON_DRAW_Z = 90;      // beacons are drawn on 90 cm stands (display only; the car's math uses ANCHORS[].z)
+const CAR_SCALE = 0.11;        // Aaron's 370 cm car model scaled to a ~40 cm robot car
+const ANTENNA_Z = 20;          // where distance beams end on the car
+
+let width = 600, height = 430, pixelRatio = 1, drawItems = [], eye, forward, right, up, focal;
+let camera = { azimuth: -0.9, elevation: 0.77, zoom: 1 }, sceneBox = null, pointer = null;
+// Smoothed car pose for drawing only: UWB fixes jitter a few cm, so the model glides instead of twitching.
+let disp = null, lastFrame = performance.now();
+const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+function smoothCar(p, dt) {
+  const tx = p.x / 10, ty = p.y / 10;
+  if (!disp || Math.hypot(tx - disp.x, ty - disp.y) > 150) { disp = { x: tx, y: ty, yaw: disp ? disp.yaw : 0, ax: tx, ay: ty, tyaw: disp ? disp.tyaw : 0 }; return disp; }
+  const a = 1 - Math.exp(-dt / 0.35);                 // ~0.35 s position smoothing
+  disp.x += (tx - disp.x) * a; disp.y += (ty - disp.y) * a;
+  if (Math.hypot(disp.x - disp.ax, disp.y - disp.ay) > 12) {   // only re-aim after it has really moved 12 cm
+    disp.tyaw = Math.atan2(disp.y - disp.ay, disp.x - disp.ax); disp.ax = disp.x; disp.ay = disp.y;
+  }
+  disp.yaw += wrapA(disp.tyaw - disp.yaw) * (1 - Math.exp(-dt / 0.5));
+  return disp;
+}
+function resize() {
+  const rect = canvas.getBoundingClientRect(); width = Math.max(rect.width, 1); height = Math.max(rect.height, 1);
+  pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.round(width * pixelRatio); canvas.height = Math.round(height * pixelRatio);
+}
+new ResizeObserver(resize).observe(canvas); resize();
+
+// Scene extent (cm) from beacons, room, trail and pins. Re-fitted when it grows, or on Re-centre.
+function wantedBox() {
+  const xs = [], ys = [], addp = (x, y) => { if (x != null && isFinite(x)) { xs.push(x / 10); ys.push(y / 10); } };
+  nodesShown().forEach((n) => addp(n[0], n[1]));
+  if (S.setup && S.setup.room) { addp(0, 0); addp(S.setup.room.w, S.setup.room.h); }
+  if (S.pose) addp(S.pose.x, S.pose.y);
+  S.markers.forEach((m) => addp(m.x, m.y));
+  for (let i = 0; i < S.trail.length; i += 10) addp(S.trail[i][0], S.trail[i][1]);
+  if (!xs.length) { addp(0, 0); addp(3000, 3000); }
+  let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const pad = 60; x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
+  if (x1 - x0 < 300) { const c = (x0 + x1) / 2; x0 = c - 150; x1 = c + 150; }
+  if (y1 - y0 < 300) { const c = (y0 + y1) / 2; y0 = c - 150; y1 = c + 150; }
+  return { x0, x1, y0, y1 };
+}
+function fitBox(force) {
+  const w = wantedBox();
+  if (force || !sceneBox || w.x0 < sceneBox.x0 || w.x1 > sceneBox.x1 || w.y0 < sceneBox.y0 || w.y1 > sceneBox.y1) sceneBox = w;
+}
+function setCamera() {
+  const b = sceneBox, size = Math.max(b.x1 - b.x0, b.y1 - b.y0);
+  const target = [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, 30];
+  const radius = size * 1.08 * camera.zoom;
+  eye = add(target, [radius * Math.cos(camera.elevation) * Math.cos(camera.azimuth), radius * Math.cos(camera.elevation) * Math.sin(camera.azimuth), radius * Math.sin(camera.elevation)]);
+  forward = unit(sub(target, eye)); right = unit(cross(forward, [0, 0, 1])); up = cross(right, forward);
+  focal = Math.min(width * 1.08, height * 1.45);
+}
+function project(p) {
+  const delta = sub(p, eye), depth = dot(delta, forward);
+  if (depth < 5) return null;
+  return { x: width / 2 + dot(delta, right) * focal / depth, y: height * .53 - dot(delta, up) * focal / depth, depth };
+}
+// Screen pixel -> point on the floor (z = 0), for click-to-place in the Developer view.
+function floorAt(sx, sy) {
+  const d = add(add(forward, mul(right, (sx - width / 2) / focal)), mul(up, (height * .53 - sy) / focal));
+  if (d[2] >= -1e-6) return null;
+  const t = -eye[2] / d[2];
+  return [eye[0] + d[0] * t, eye[1] + d[1] * t];
+}
+function line(points, color, alpha = 1, lineWidth = 1, dash = []) {
+  const pr = points.map(project); if (pr.some((p) => !p)) return;
+  const depth = pr.reduce((s, p) => s + p.depth, 0) / pr.length;
+  drawItems.push({ depth, draw() {
+    ctx.beginPath(); pr.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+    ctx.strokeStyle = rgba(color, alpha); ctx.lineWidth = lineWidth; ctx.setLineDash(dash); ctx.stroke(); ctx.setLineDash([]);
+  } });
+}
+function polygon(points, color, alpha = 1, shade = true) {
+  const pr = points.map(project); if (pr.some((p) => !p)) return;
+  const normal = unit(cross(sub(points[1], points[0]), sub(points[2], points[0])));
+  const light = shade ? .62 + .38 * Math.abs(dot(normal, unit([-.5, -.8, 1]))) : 1;
+  const fill = shade ? mix(P.background, color, light) : color;
+  drawItems.push({ depth: pr.reduce((s, p) => s + p.depth, 0) / pr.length, draw() {
+    ctx.beginPath(); pr.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath();
+    ctx.fillStyle = rgba(fill, alpha); ctx.fill();
+  } });
+}
+function circle3(center, radius, color, alpha = 1, segments = 56, lineWidth = 1, dash = []) {
+  const pts = [];
+  for (let i = 0; i <= segments; i++) { const t = i / segments * Math.PI * 2; pts.push(add(center, [radius * Math.cos(t), radius * Math.sin(t), 0])); }
+  line(pts, color, alpha, lineWidth, dash);
+}
+function box(center, size, color, yaw = 0, alpha = 1) {
+  const tf = (p) => [center[0] + p[0] * Math.cos(yaw) - p[1] * Math.sin(yaw), center[1] + p[0] * Math.sin(yaw) + p[1] * Math.cos(yaw), center[2] + p[2]];
+  const v = [[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]].map((p) => tf(p.map((x, i) => x * size[i] / 2)));
+  [[0,1,2,3],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7],[4,5,6,7]].forEach((f) => polygon(f.map((i) => v[i]), color, alpha));
+}
+function marker(point, color, radius = 3, diamond = false) {
+  const p = project(point); if (!p) return;
+  drawItems.push({ depth: p.depth - 2, draw() {
+    ctx.fillStyle = rgba(color); ctx.beginPath();
+    if (diamond) { ctx.moveTo(p.x, p.y - radius); ctx.lineTo(p.x + radius, p.y); ctx.lineTo(p.x, p.y + radius); ctx.lineTo(p.x - radius, p.y); ctx.closePath(); }
+    else ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+    ctx.fill();
+  } });
+}
+const labels = [];
+function label(point, text, secondary = '', dx = 0, dy = -14, color = P.foreground) { labels.push({ point, text, secondary, dx, dy, color }); }
+function drawLabels() {
+  const fontSize = 12;
+  ctx.font = `400 ${fontSize}px 'Segoe UI', system-ui, sans-serif`;
+  for (const l of labels) {
+    const p = project(l.point); if (!p || p.x < -30 || p.x > width + 30 || p.y < -30 || p.y > height + 30) continue;
+    const tw = Math.max(ctx.measureText(l.text).width, l.secondary ? ctx.measureText(l.secondary).width : 0);
+    const x = Math.min(width - tw / 2 - 6, Math.max(tw / 2 + 6, p.x + l.dx));
+    const y = Math.max(16, Math.min(height - (l.secondary ? 25 : 8), p.y + l.dy));
+    ctx.fillStyle = rgba(P.background, .9); ctx.fillRect(x - tw / 2 - 4, y - fontSize, tw + 8, l.secondary ? fontSize * 2 + 6 : fontSize + 5);
+    ctx.textAlign = 'center'; ctx.fillStyle = rgba(l.color); ctx.fillText(l.text, x, y);
+    if (l.secondary) { ctx.fillStyle = rgba(P.secondary); ctx.fillText(l.secondary, x, y + fontSize + 3); }
+  }
+  labels.length = 0;
+}
+function nodesShown() { return (tab === 'dev' && draftDirty) ? draft : (S ? S.nodes : []); }
+
+function drawWorld() {
+  const b = sceneBox;
+  polygon([[b.x0, b.y0, -1], [b.x1, b.y0, -1], [b.x1, b.y1, -1], [b.x0, b.y1, -1]], mix(P.background, P.muted, .5), 1, false);
+  drawItems[drawItems.length - 1].depth = Infinity;            // the floor is background
+  const size = Math.max(b.x1 - b.x0, b.y1 - b.y0), step = size > 1400 ? 200 : (size > 700 ? 100 : 50);
+  for (let x = Math.ceil(b.x0 / step) * step; x <= b.x1; x += step) line([[x, b.y0, 0], [x, b.y1, 0]], P.border, .45);
+  for (let y = Math.ceil(b.y0 / step) * step; y <= b.y1; y += step) line([[b.x0, y, 0], [b.x1, y, 0]], P.border, .45);
+  if (S.setup && S.setup.room) {                               // room walls (low outline)
+    const w = S.setup.room.w / 10, h = S.setup.room.h / 10, z = 25;
+    line([[0,0,0],[w,0,0],[w,h,0],[0,h,0],[0,0,0]], P.secondary, .7, 1.5);
+    line([[0,0,z],[w,0,z],[w,h,z],[0,h,z],[0,0,z]], P.secondary, .25);
+    [[0,0],[w,0],[w,h],[0,h]].forEach(([x, y]) => line([[x, y, 0], [x, y, z]], P.secondary, .35));
+  }
+  // axes from the (0, 0) corner, like Aaron's
+  const ax = Math.max(100, b.x1 - 20), ay = Math.max(100, b.y1 - 20);
+  line([[0,0,1],[ax,0,1]], P.secondary, .7); line([[0,0,1],[0,ay,1]], P.secondary, .7); line([[0,0,1],[0,0,120]], P.secondary, .7);
+  label([ax, 0, 1], 'x (cm)', '', 0, 16, P.secondary); label([0, ay, 1], 'y (cm)', '', 0, 16, P.secondary); label([0, 0, 120], 'z (cm)', '', 0, -9, P.secondary);
+  label([0, 0, 0], '(0, 0)', '', -18, 14, P.secondary);
+}
+function drawBeacons(car, fresh) {
+  const nodes = nodesShown(), d = fresh && S.pose.d ? S.pose.d : [];
+  nodes.forEach((n, i) => {
+    const x = n[0] / 10, y = n[1] / 10, top = [x, y, BEACON_DRAW_Z];
+    const heard = d[i] != null, color = heard ? P.beam : P.secondary;
+    box([x, y, 4], [26, 26, 8], P.muted);
+    line([[x, y, 0], top], P.secondary, .8, 2);
+    box(top, [14, 14, 14], (pickRow === i) ? P.estimate : color);
+    circle3([x, y, BEACON_DRAW_Z], 18, color, .5);
+    if (heard && car) {
+      line([top, car], color, .45, 1, [4, 5]);                // beam to the car, like Aaron's
+      const phase = (Date.now() / 1000 * .7 + i * .2) % 1;
+      marker(lerp(top, car, phase), color, 2.5);
+      if (view.rings || tab === 'dev') circle3([x, y, 1], d[i] / 10, color, .22, 96);
+    }
+    label(top, `N${i + 1} · A${i}`, `(${(n[0] / 10).toFixed(0)}, ${(n[1] / 10).toFixed(0)}) cm`, 0, -18, heard ? P.foreground : P.secondary);
+  });
+  // beacon being calibrated (Developer → step 3)
+  if (tab === 'dev' && S.setup) {
+    const ci = Number($('cal-node').value || 0), n = nodes[ci], L = S.setup.live[ci];
+    if (n && openStep() === 3) {
+      circle3([n[0] / 10, n[1] / 10, 1], 22, P.estimate, .9, 40, 2);
+      if (L) circle3([n[0] / 10, n[1] / 10, 1], L.mean / 10, P.estimate, .7, 96, 1.5);
+    }
+  }
+}
+function drawTrail() {
+  const tr = S.trail; if (!view.trail || tr.length < 2) return;
+  const n = tr.length, start = Math.max(1, n - 600);
+  for (let i = start; i < n; i++) {
+    const a = tr[i - 1], c = tr[i], alpha = (i - start) / (n - start);
+    line([[a[0] / 10, a[1] / 10, 2], [c[0] / 10, c[1] / 10, 2]], P.car, alpha * .6, 1.4);
+  }
+}
+function drawCar(p, fresh, d) {
+  const x = d.x, y = d.y, yaw = d.yaw;
+  const k = CAR_SCALE, body = fresh ? P.car : mix(P.secondary, P.background, .35);
+  const at = (dx, dy, z) => [x + (dx * Math.cos(yaw) - dy * Math.sin(yaw)) * k, y + (dx * Math.sin(yaw) + dy * Math.cos(yaw)) * k, z * k];
+  // Aaron's car: wheels, body, cabin, windows, lights (scaled)
+  for (const wx of [-115, 115]) for (const wy of [-94, 94]) {
+    box(at(wx, wy, 42), [65 * k, 25 * k, 65 * k], mix(P.background, P.foreground, .1), yaw);
+    box(at(wx, wy * 1.02, 42), [27 * k, 27 * k, 27 * k], P.secondary, yaw);
+  }
+  box(at(0, 0, 72), [370 * k, 180 * k, 65 * k], body, yaw);
+  box(at(-25, 0, 117), [195 * k, 158 * k, 55 * k], mix(body, P.foreground, .24), yaw);
+  box(at(72, 0, 118), [8 * k, 142 * k, 43 * k], mix(P.background, P.beam, .3), yaw);
+  for (const sy of [-64, 64]) box(at(186, sy, 78), [3.5 * k, 35 * k, 22 * k], P.foreground, yaw);
+  const antenna = [x, y, ANTENNA_Z];
+  line([at(0, 0, 145), antenna], P.foreground, .9, 1.5); marker(antenna, body, 3.5);
+  if (p.rms) circle3([x, y, 1.5], Math.max(4, p.rms / 10), P.estimate, fresh ? .7 : .4, 56, 1.2);
+  if (fresh) {
+    label([x, y, ANTENNA_Z + 25], 'Car', '', 0, -10, P.car);
+  } else {
+    circle3([x, y, 2], 34, P.bad, .9, 48, 2, [5, 4]);
+    label([x, y, ANTENNA_Z + 25], 'Last seen ' + ago(p.age), '', 0, -10, P.bad);
+  }
+  return antenna;
+}
+function drawPins() {
+  S.markers.forEach((m) => {
+    const x = m.x / 10, y = m.y / 10;
+    line([[x, y, 0], [x, y, 55]], P.pin, .9, 2); marker([x, y, 55], P.pin, 5);
+    label([x, y, 55], '#' + m.id, '', 0, -12, P.pin);
+  });
+}
+function drawChecks() {
+  if (tab !== 'dev' || !S.setup) return;
+  S.setup.checks.forEach((c) => {
+    const t = [c.tx / 10, c.ty / 10, 1], m = [c.mx / 10, c.my / 10, 1];
+    line([t, m], P.bad, .9, 1.5);
+    line([add(t, [-8, 0, 0]), add(t, [8, 0, 0])], P.car, 1, 2); line([add(t, [0, -8, 0]), add(t, [0, 8, 0])], P.car, 1, 2);
+    marker(m, P.bad, 3.5);
+    label(t, (c.err / 10).toFixed(1) + ' cm', '', 0, -12, P.foreground);
+  });
+}
+function render() {
+  requestAnimationFrame(render);
+  if (Date.now() - lastOk > 2000) chip('c-link', 'bad', 'Bridge offline'); else chip('c-link', 'ok', 'Bridge connected');
+  if (tab === 'lab') return;
+  ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0); ctx.clearRect(0, 0, width, height);
+  ctx.fillStyle = rgba(P.background); ctx.fillRect(0, 0, width, height);
+  if (!S) { ctx.fillStyle = rgba(P.secondary); ctx.textAlign = 'center'; ctx.font = "15px 'Segoe UI', system-ui"; ctx.fillText('Waiting for the bridge…', width / 2, height / 2); return; }
+  fitBox(false); setCamera(); drawItems = [];
+  const p = S.pose, fresh = p && p.age <= 2;
+  drawWorld(); drawTrail(); drawPins(); drawChecks();
+  const now = performance.now(), dt = Math.min(0.1, (now - lastFrame) / 1000); lastFrame = now;
+  const car = p ? drawCar(p, fresh, fresh ? smoothCar(p, dt) : (disp || smoothCar(p, dt))) : null;
+  drawBeacons(car, fresh);
+  drawItems.sort((a, b) => b.depth - a.depth); drawItems.forEach((it) => it.draw());
+  drawLabels();
+  $('lp').textContent = p ? `x ${cm(p.x)} · y ${cm(p.y)}` + (p.h != null ? ` · h ${cm(p.h)}` : '') : 'x — · y —';
+  $('lp-title').textContent = !p ? 'Car position · centimeters' : (fresh ? 'Car position · centimeters' : 'Last known position · ' + ago(p.age));
+}
+
+// orbit / zoom / click (Aaron's controls) + click-to-place in Developer
+canvas.addEventListener('pointerdown', (e) => { pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener('pointermove', (e) => {
+  if (!pointer || e.pointerId !== pointer.id) return;
+  camera.azimuth -= (e.clientX - pointer.x) * .008;
+  camera.elevation = Math.max(.1, Math.min(1.55, camera.elevation + (e.clientY - pointer.y) * .007));
+  pointer.x = e.clientX; pointer.y = e.clientY; if (Math.hypot(e.clientX - pointer.x0, e.clientY - pointer.y0) > 4) $('view').value = 'orbit';
+});
+canvas.addEventListener('pointerup', (e) => {
+  if (!pointer || pointer.id !== e.pointerId) return;
+  const moved = Math.hypot(e.clientX - pointer.x0, e.clientY - pointer.y0); pointer = null;
+  if (moved > 4 || tab !== 'dev' || !eye) return;
+  const r = canvas.getBoundingClientRect(), f = floorAt(e.clientX - r.left, e.clientY - r.top);
+  if (!f) return;
+  if (pickRow != null && draft[pickRow]) {               // place a beacon (rounded to 1 cm)
+    draft[pickRow] = [Math.round(f[0]) * 10, Math.round(f[1]) * 10];
+    draftDirty = true; pickRow = null; renderNodes(); updateSetup(); canvas.classList.remove('pick');
+  } else {                                                // fill the accuracy-check point
+    $('ck-x').value = f[0].toFixed(1); $('ck-y').value = f[1].toFixed(1);
+    toast('ok', `Check point set to (${f[0].toFixed(0)}, ${f[1].toFixed(0)}) cm`);
+  }
+});
+canvas.addEventListener('pointercancel', () => { pointer = null; });
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); camera.zoom = Math.max(.35, Math.min(3, camera.zoom * Math.exp(e.deltaY * .001))); }, { passive: false });
+$('view').addEventListener('change', (e) => {
+  camera = e.target.value === 'top' ? { azimuth: -Math.PI / 2, elevation: 1.55, zoom: camera.zoom } :
+           e.target.value === 'side' ? { azimuth: -Math.PI / 2, elevation: .17, zoom: camera.zoom } : { azimuth: -.9, elevation: .77, zoom: camera.zoom };
+});
+$('b-center').onclick = () => { camera.zoom = 1; if (S) fitBox(true); };
+
+/* offline overlay */
+const startedAt = Date.now();
+setInterval(() => {
+  const off = $('offline');
+  if (location.protocol === 'file:') {
+    $('off-title').textContent = 'Open this through the bridge, not as a file';
+    $('off-body').innerHTML = 'You opened <code>dashboard.html</code> straight from the folder, so it has nothing to talk to. ' +
+      'Run <code>python bridge.py</code> (or <code>python bridge.py --sim</code>) in <code>Team15-IoT/bridge</code> and open <b>http://localhost:8765</b>.';
+    off.hidden = false; return;
+  }
+  off.hidden = Date.now() - Math.max(lastOk, startedAt) < 2500;
+}, 500);
+
+/* ================================================================== Track buttons */
+$('b-pin').onclick = () => { if (!S || !S.pose) { toast('warn', 'No car position to pin yet'); return; } cmd({ cmd: 'mark', note: 'pin' }); };
+$('b-ping').onclick = () => { cmd({ cmd: 'ping' }); toast('ok', 'Ping sent to the car'); };
+$('marks').addEventListener('click', (ev) => { const id = ev.target.dataset.del; if (id) cmd({ cmd: 'del_mark', id: Number(id) }); });
+['rings', 'trail', 'sound'].forEach((k) => { $('v-' + k).onchange = (ev) => { view[k] = ev.target.checked; }; });
+$('b-csv').onclick = () => { window.location = '/api/log.csv'; };
+$('b-clear').onclick = () => cmd({ cmd: 'clear_map' });
+$('b-reset').onclick = () => { if (confirm('Reset? Clears the trail and pinned locations (beacon setup and calibration are kept).')) cmd({ cmd: 'reset' }); };
+document.addEventListener('keydown', (ev) => {
+  if (['INPUT', 'SELECT', 'TEXTAREA'].includes(ev.target.tagName)) return;
+  const k = ev.key.toLowerCase();
+  if (k === 'm') $('b-pin').click(); else if (k === 'p') $('b-ping').click();
+});
+
+/* ================================================================== views */
+const HINTS = {
+  track: 'Drag to orbit · scroll to zoom · <kbd>M</kbd> pin this location · <kbd>P</kbd> ping the car',
+  dev: 'Drag to orbit · scroll to zoom · <b>click the floor</b> to set the accuracy-check point · press <b>Place</b> next to a beacon, then click the floor where it stands',
+};
+let draft = [], draftDirty = false, pickRow = null, nodesKey = '', roomDirty = false;
+function setTab(t) {
+  tab = t; pickRow = null; canvas.classList.remove('pick');
+  $('pane-track').hidden = t !== 'track';
+  $('pane-dev').hidden = t !== 'dev';
+  $('live').hidden = t === 'lab';
+  $('lab').hidden = t !== 'lab';
+  if (t === 'lab' && !$('lab').src) $('lab').src = '/lab';
+  ['track', 'dev', 'lab'].forEach((x) => $('t-' + x).classList.toggle('on', x === t));
+  document.querySelectorAll('[data-dev]').forEach((el) => { el.hidden = t !== 'dev'; });
+  $('hint').innerHTML = HINTS[t] || '';
+  if (t !== 'lab') requestAnimationFrame(resize);
+  try { localStorage.setItem('sar-view', t); } catch (e) {}
+}
+['track', 'dev', 'lab'].forEach((x) => { $('t-' + x).onclick = () => setTab(x); });
+function openStep() {   // which numbered Developer step is open (for highlighting in 3D)
+  const open = [...document.querySelectorAll('#pane-dev details.step[open] > summary')].map((s) => parseInt(s.textContent, 10)).filter((n) => !isNaN(n));
+  return open.includes(3) ? 3 : null;
+}
+
+/* ================================================================== Developer: setup steps */
+function renderNodes() {
+  $('ntable').innerHTML = draft.length
+    ? '<thead><tr><th></th><th>x (cm)</th><th>y (cm)</th><th></th><th class="text-end">live</th><th></th></tr></thead>' +
+      draft.map((n, i) =>
+        `<tr><td><span class="bid">N${i + 1}</span><span class="coords text-muted">A${i}</span></td>` +
+        `<td><input class="form-control num" type="number" step="0.5" data-i="${i}" data-k="0" value="${cm(n[0])}"></td>` +
+        `<td><input class="form-control num" type="number" step="0.5" data-i="${i}" data-k="1" value="${cm(n[1])}"></td>` +
+        `<td><button class="btn btn-sm" data-pick="${i}" title="Then click the floor where this beacon stands">Place</button></td>` +
+        `<td id="nlive${i}" class="text-end text-muted">–</td><td><button class="btn btn-ghost btn-sm" data-del="${i}" title="Remove">×</button></td></tr>`).join('')
+    : '<tr><td class="text-muted">No beacons yet. Press "+ Add beacon".</td></tr>';
+  $('ntable')._h = null;
+}
+$('ntable').addEventListener('input', (ev) => {
+  const el = ev.target; if (!el.dataset.k) return;
+  const v = parseFloat(el.value);
+  if (!isNaN(v)) { draft[+el.dataset.i][+el.dataset.k] = v * 10; draftDirty = true; }
+});
+$('ntable').addEventListener('click', (ev) => {
+  const b = ev.target;
+  if (b.dataset.pick != null) { pickRow = +b.dataset.pick; canvas.classList.add('pick'); toast('ok', `Click the floor where N${pickRow + 1} (A${pickRow}) stands`); }
+  if (b.dataset.del != null) { draft.splice(+b.dataset.del, 1); draftDirty = true; renderNodes(); }
+});
+$('b-nadd').onclick = () => {
+  const last = draft[draft.length - 1];
+  draft.push(last ? [last[0] + 1000, last[1]] : [0, 0]);
+  draftDirty = true; renderNodes();
+};
+$('b-nsave').onclick = () => { cmd({ cmd: 'set_nodes', nodes: draft.map((n) => [n[0] / 10, n[1] / 10]) }); draftDirty = false; nodesKey = ''; };
+$('b-nundo').onclick = () => { draftDirty = false; nodesKey = ''; pickRow = null; canvas.classList.remove('pick'); };
+$('b-ncar').onclick = () => { cmd({ cmd: 'use_car_nodes' }); draftDirty = false; nodesKey = ''; };
+['room-w', 'room-h'].forEach((id) => $(id).addEventListener('input', () => { roomDirty = true; }));
+$('b-room').onclick = () => { cmd({ cmd: 'set_room', w: Number($('room-w').value) || 0, h: Number($('room-h').value) || 0 }); roomDirty = false; if (S) setTimeout(() => fitBox(true), 400); };
+$('cal-node').onchange = () => { $('ctable')._h = null; updateSetup(); };
+$('b-crec').onclick = () => {
+  const v = Number($('cal-true').value);
+  if (!(v > 0)) { toast('warn', 'Type the tape-measure distance first'); return; }
+  cmd({ cmd: 'range_sample', node: Number($('cal-node').value || 0), true: v });
+};
+$('ctable').addEventListener('click', (ev) => { const i = ev.target.dataset.sdel; if (i != null) cmd({ cmd: 'range_del', idx: +i }); });
+$('b-csend').onclick = () => cmd({ cmd: 'cal_send' });
+$('b-cclear').onclick = () => { if (confirm('Delete all calibration samples for this beacon?')) cmd({ cmd: 'range_clear', node: Number($('cal-node').value || 0) }); };
+$('b-zero').onclick = () => cmd({ cmd: 'zero_h' });
+$('b-ck').onclick = () => {
+  const x = $('ck-x').value, y = $('ck-y').value;
+  if (x === '' || y === '') { toast('warn', "Type the spot's x and y (or click it on the floor)"); return; }
+  cmd({ cmd: 'check_point', x: Number(x), y: Number(y) });
+};
+$('cktable').addEventListener('click', (ev) => { const i = ev.target.dataset.cdel; if (i != null) cmd({ cmd: 'check_del', idx: +i }); });
+$('b-ckclear').onclick = () => cmd({ cmd: 'check_clear' });
+
+const SYNC_TEXT = {
+  nodes: { match: ['ok', 'car matches'], differ: ['bad', 'car is different'], unknown: ['warn', "car hasn't reported"],
+           car_only: ['warn', "using car's (not saved)"], none: ['', 'none yet'] },
+  cal:   { match: ['ok', 'car matches'], differ: ['bad', 'car is different'], unknown: ['warn', "car hasn't confirmed"], none: ['', 'not calibrated'] },
+};
+function updateSetup() {
+  const st = S && S.setup; if (!st) return;
+  const p = S.pose;
+  const src = st.nodes.length ? st.nodes : (st.car_nodes || []);
+  const key = JSON.stringify(src);
+  if (!draftDirty && key !== nodesKey) { draft = src.map((n) => [n[0], n[1]]); nodesKey = key; renderNodes(); }
+  draft.forEach((n, i) => { const el = $('nlive' + i); if (el) { const L = st.live[i]; el.textContent = L ? cm(L.mean) + ' cm' : '–'; } });
+  const ns = SYNC_TEXT.nodes[st.nodes_sync] || ['', ''];
+  chip('nsync', draftDirty ? 'warn' : ns[0], draftDirty ? 'unsaved changes' : ns[1]);
+  if (st.room && !roomDirty && document.activeElement !== $('room-w') && document.activeElement !== $('room-h')) {
+    $('room-w').value = cm(st.room.w); $('room-h').value = cm(st.room.h);
+  }
+  const nB = Math.max(draft.length, st.live.length), sel = $('cal-node');
+  if (sel.options.length !== nB) {
+    const cur = sel.value;
+    sel.innerHTML = Array.from({ length: nB }, (_, i) => `<option value="${i}">N${i + 1} · A${i}</option>`).join('');
+    if (cur !== '' && +cur < nB) sel.value = cur;
+  }
+  const ci = Number(sel.value || 0), L = st.live[ci], cal = st.cal[ci];
+  setHTML($('cal-live'), L ? `Live distance to N${ci + 1}: <b>${cm(L.mean)} cm</b> ± ${cm(L.std)} <span class="text-muted">(${L.n} readings, last 2 s)</span>`
+                           : `No live distance to N${ci + 1} yet (is the car on and in range?)`);
+  const rows = st.samples.map((sm, idx) => ({ ...sm, idx })).filter((sm) => sm.node === ci);
+  setHTML($('ctable'), rows.length
+    ? '<thead><tr><th>true</th><th>measured</th><th>raw error</th><th>after cal.</th><th></th></tr></thead>' +
+      rows.map((sm) => {
+        const raw = sm.meas - sm.true, after = cal ? cal.scale * sm.meas + cal.offset - sm.true : null;
+        return `<tr><td>${cm(sm.true)}</td><td>${cm(sm.meas)}</td><td>${raw >= 0 ? '+' : ''}${cm(raw)}</td>` +
+               `<td>${after == null ? '–' : (after >= 0 ? '+' : '') + cm(after)}</td><td><button class="btn btn-ghost btn-sm" data-sdel="${sm.idx}">×</button></td></tr>`;
+      }).join('') : '');
+  setHTML($('cal-fit'), cal
+    ? `Correction for N${ci + 1}: <b>true = ${cal.scale.toFixed(4)} × measured ${cal.offset >= 0 ? '+' : '−'} ${cm(Math.abs(cal.offset))} cm</b> · leftover error ${cm(cal.resid)} cm (${cal.n} samples)`
+    : `No calibration for N${ci + 1} yet, so the car uses the raw distance.`);
+  const cs = SYNC_TEXT.cal[st.cal_sync] || ['', ''];
+  chip('csync', cs[0], cs[1]);
+  $('h-live').textContent = p && p.h != null ? cm(p.h) + ' cm' : '–';
+  $('h-note').textContent = st.zeroed_at ? `Zeroed at ${hhmmss(st.zeroed_at)}. Should read about 0 cm on the floor.`
+                                         : 'Put the car on the floor (floor 1), then press Zero height here. Needs the LPS22 on the car.';
+  const LP = st.live_pos;
+  setHTML($('ck-live'), LP ? `Car now (average of last 2 s): <b>(${cm(LP.x)}, ${cm(LP.y)}) cm</b> <span class="text-muted">jitter ± ${cm(LP.spread)} cm</span>` : 'No steady position yet.');
+  setHTML($('cktable'), st.checks.length
+    ? '<thead><tr><th>true (cm)</th><th>measured (cm)</th><th>off by</th><th></th></tr></thead>' +
+      st.checks.map((c, i) => `<tr><td>(${cm(c.tx)}, ${cm(c.ty)})</td><td>(${cm(c.mx)}, ${cm(c.my)})</td><td><b>${cm(c.err)} cm</b></td>` +
+                              `<td><button class="btn btn-ghost btn-sm" data-cdel="${i}">×</button></td></tr>`).join('') : '');
+  const errs = st.checks.map((c) => c.err);
+  $('ck-sum').textContent = errs.length ? `Average error ${cm(errs.reduce((a, b) => a + b, 0) / errs.length)} cm, worst ${cm(Math.max(...errs))} cm (${errs.length} spots).` : '';
+  renderChecklist(st, p);
+}
+function renderChecklist(st, p) {
+  const items = [], addI = (s, t, d) => items.push([s, t, d]);
+  const nd = p && p.d ? p.d.length : 0, nn = st.nodes.length || (st.car_nodes || []).length;
+  addI(S.unit === 'cm' ? 'ok' : (p ? 'warn' : 'todo'), 'Units are cm',
+       S.unit === 'cm' ? "The car's messages are in cm" : (p ? `Positions arrive in ${S.unit}; the car should send cm` : 'Waiting for data from the car'));
+  addI('info', 'Origin bottom-left, x → right, y ↑ up', "Same corner and directions for the tape measure, the car's code and this view");
+  addI({ match: 'ok', differ: 'bad', unknown: 'warn', car_only: 'warn', none: 'todo' }[st.nodes_sync], 'Beacon positions',
+       { match: 'Dashboard and car use the same beacon positions', differ: 'Car uses different beacon positions: press Save & send to car',
+         unknown: "Saved here, but the car hasn't reported its positions back", car_only: "Showing the car's positions; save them here to lock them in",
+         none: 'Enter the beacon positions in step 2' }[st.nodes_sync]);
+  addI(nn && nd ? (nn === nd ? 'ok' : 'bad') : 'todo', 'Beacon order and count',
+       nn && nd ? (nn === nd ? `${nn} beacons and ${nd} distances: N1 = A0, N2 = A1, N3 = A2` : `${nn} beacons here, but the car sends ${nd} distances`) : 'Needs beacons and live distances');
+  addI({ match: 'ok', differ: 'bad', unknown: 'warn', none: 'todo' }[st.cal_sync], 'Distance calibration',
+       { match: 'Car is using the same corrections', differ: 'Car has different corrections: press Send calibration to car',
+         unknown: 'Not confirmed by the car yet', none: 'Optional but recommended: step 3' }[st.cal_sync]);
+  addI(st.zeroed_at ? 'ok' : 'todo', 'Height zeroed', st.zeroed_at ? `Zeroed at ${hhmmss(st.zeroed_at)}` : 'Step 4 (needs the LPS22 on the car)');
+  addI(st.room ? 'ok' : 'todo', 'Room size', st.room ? `${cm(st.room.w)} × ${cm(st.room.h)} cm` : 'Optional: draws the room walls (step 1)');
+  const errs = st.checks.map((c) => c.err), avg = errs.length ? errs.reduce((a, b) => a + b, 0) / errs.length : null;
+  addI(avg == null ? 'todo' : (avg <= 150 ? 'ok' : 'warn'), 'Accuracy check',
+       avg == null ? 'Step 5: check 3+ taped spots' : `Average ${cm(avg)} cm off over ${errs.length} spots${avg > 150 ? ' (more than 15 cm: re-check beacons)' : ''}`);
+  const ICON = { ok: '✓', bad: '!', warn: '!', todo: '', info: 'i' };
+  setHTML($('checklist'), items.map(([s, t, d]) => `<div class="ck"><i class="${s}">${ICON[s]}</i><b style="font-weight:500">${t}</b><small>${d}</small></div>`).join(''));
+  const todo = items.filter(([s]) => s === 'bad' || s === 'warn' || s === 'todo').length;
+  $('t-dev').textContent = todo ? `Developer · ${todo}` : 'Developer ✓';
+}
+
+let startView = 'track';
+try { const v = localStorage.getItem('sar-view'); if (v === 'dev' || v === 'lab') startView = v; } catch (e) {}
+if (['#track', '#dev', '#lab'].includes(location.hash)) startView = location.hash.slice(1);
+setTab(startView);
+window.addEventListener('hashchange', () => { if (['#track', '#dev', '#lab'].includes(location.hash)) setTab(location.hash.slice(1)); });
+poll();
+render();
+</script>
+</body>
+</html>

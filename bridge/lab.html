@@ -1,0 +1,682 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Interactive 3D simulation of car localization using fixed transmitters and noisy distance readings.">
+<title>Localization Lab · ESE 1110</title>
+<style>
+:root {
+  color-scheme: dark; --font-size-base: 14px; --background: #0b121a; --foreground: #e4edf5;
+  --card: #111e2a; --card-foreground: #e4edf5; --muted: #1c2b39; --muted-foreground: #a5b7c8;
+  --primary: #e4edf5; --primary-foreground: #0b121a; --accent: #1a3440; --accent-foreground: #e4edf5;
+  --border: #2b3b49; --input: #2b3b49; --ring: #72e3c0; --destructive: #ffa898;
+  --viz-series-1: #72e3c0; --viz-series-2: #ffbd72; --viz-series-3: #80b8ec; --viz-series-4: #bdacff;
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 36px 28px; background: var(--background); color: var(--foreground); font: 400 14px/1.55 'Segoe UI', system-ui, sans-serif; }
+main { max-width: 1280px; margin: 0 auto; }
+h2 { font-size: 24px; font-weight: 500; line-height: 1.3; } h3 { font-size: 14px; font-weight: 500; }
+.text-small { font-size: 12px; } .text-muted { color: var(--muted-foreground); } .text-destructive { color: var(--destructive); }
+.tabular-nums { font-variant-numeric: tabular-nums; }
+.btn { appearance: none; display: inline-flex; align-items: center; justify-content: center; background: var(--muted); color: var(--foreground); border: 1px solid var(--border); border-radius: 7px; padding: 8px 14px; font: inherit; cursor: pointer; }
+.btn:hover { background: var(--accent); } .btn-primary { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); font-weight: 500; }
+.btn-primary:hover { background: var(--foreground); } .btn-ghost { background: transparent; }
+button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+.form-select, .form-control { display: block; width: 100%; background: var(--background); color: var(--foreground); border: 1px solid var(--border); padding: 8px; border-radius: 6px; font: inherit; }
+.form-label { display: block; margin-bottom: 5px; }
+.form-range { display: block; width: 100%; margin: 9px 0 18px; accent-color: var(--viz-series-1); }
+.form-check { display: flex; gap: 8px; align-items: center; margin-top: 12px; cursor: pointer; }
+.form-check-input { accent-color: var(--viz-series-1); width: 15px; height: 15px; }
+.table { width: 100%; border-collapse: collapse; font-size: 12px; } .table th { font-weight: 500; color: var(--muted-foreground); }
+.table th, .table td { text-align: left; padding: 10px 3px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.table .text-end { text-align: right; font-variant-numeric: tabular-nums; }
+summary { cursor: pointer; } .cursor-interaction { cursor: pointer; }
+.sim-reading-value { font-size: 18px; }
+@media (max-width: 600px) { body { padding: 20px 14px; } }
+@media (pointer: coarse) { .btn, .form-select, .form-control, summary { min-height: 44px; } .form-control, .form-select { font-size: 16px; } .form-check { min-height: 40px; } }
+
+#range-lab { color: var(--foreground); font-family: inherit; --sim-gap: calc(var(--font-size-base) * 1); }
+#range-lab * { box-sizing: border-box; }
+#range-lab .sim-header { display: flex; align-items: center; gap: var(--sim-gap); flex-wrap: wrap; padding-right: 90px; margin-bottom: var(--sim-gap); }
+#range-lab .sim-header h2 { margin: 0; }
+#range-lab .sim-kicker { letter-spacing: .12em; text-transform: uppercase; margin-bottom: calc(var(--sim-gap) * .3); }
+#range-lab .sim-title { flex: 1; min-width: 200px; }
+#range-lab .sim-layout { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: calc(var(--sim-gap) * 1.5); align-items: start; }
+#range-lab .sim-main, #range-lab .sim-sidebar { min-width: 0; }
+#range-lab .sim-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--sim-gap) * .5); margin-bottom: calc(var(--sim-gap) * .5); }
+#range-lab .sim-toolbar .sim-view { margin-left: auto; max-width: 160px; }
+#range-lab .sim-canvas-wrap { position: relative; width: 100%; }
+#range-lab .sim-live-position { position: absolute; top: calc(var(--sim-gap) * .5); left: calc(var(--sim-gap) * .5); max-width: calc(100% - var(--sim-gap)); display: flex; flex-direction: column; gap: calc(var(--sim-gap) * .2); pointer-events: none; }
+#range-lab .sim-scene { display: block; width: 100%; height: 430px; touch-action: none; cursor: grab; }
+#range-lab .sim-scene:active { cursor: grabbing; }
+#range-lab .sim-legend { display: flex; gap: var(--sim-gap); flex-wrap: wrap; margin-top: calc(var(--sim-gap) * .5); }
+#range-lab .sim-legend span { display: inline-flex; align-items: center; gap: calc(var(--sim-gap) * .3); }
+#range-lab .sim-dot { display: inline-block; width: 8px; height: 8px; background: var(--viz-series-1); border-radius: 50%; }
+#range-lab .sim-diamond { display: inline-block; width: 8px; height: 8px; background: var(--viz-series-2); transform: rotate(45deg); }
+#range-lab .sim-beam { display: inline-block; width: 18px; height: 2px; background: var(--viz-series-3); }
+#range-lab .sim-section { margin-bottom: calc(var(--sim-gap) * 1.2); }
+#range-lab .sim-label { display: flex; justify-content: space-between; gap: calc(var(--sim-gap) * .5); margin-bottom: calc(var(--sim-gap) * .3); }
+#range-lab .sim-section h3 { margin: 0 0 calc(var(--sim-gap) * .5); }
+#range-lab .sim-readings { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, .8fr); gap: var(--sim-gap); margin-top: var(--sim-gap); }
+#range-lab .sim-reading-value { display: block; margin-top: calc(var(--sim-gap) * .35); overflow-wrap: anywhere; }
+#range-lab .sim-reading-sub { display: block; margin-top: calc(var(--sim-gap) * .25); }
+#range-lab .sim-coordinates { display: block; }
+#range-lab .sim-transmitter-id { display: inline-flex; align-items: center; gap: calc(var(--sim-gap) * .35); }
+#range-lab .sim-transmitter-id::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--viz-series-3); }
+#range-lab .sim-telemetry { margin-top: var(--sim-gap); display: flex; justify-content: space-between; gap: var(--sim-gap); flex-wrap: wrap; }
+#range-lab .sim-status { margin-top: calc(var(--sim-gap) * .5); min-height: calc(var(--font-size-base) * 1.5); }
+#range-lab .sim-edit { margin-top: var(--sim-gap); }
+#range-lab .sim-anchor-fields { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sim-gap); margin-top: var(--sim-gap); }
+#range-lab .sim-anchor { min-width: 0; border: 0; padding: 0; margin: 0; }
+#range-lab .sim-anchor legend { margin-bottom: calc(var(--sim-gap) * .4); padding: 0; }
+#range-lab .sim-xyz-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(var(--sim-gap) * .4); }
+#range-lab .sim-anchor-actions { display: flex; gap: calc(var(--sim-gap) * .5); margin-top: var(--sim-gap); flex-wrap: wrap; align-items: center; }
+#range-lab .sim-method { margin-top: var(--sim-gap); }
+#range-lab .sim-method p { margin-top: calc(var(--sim-gap) * .5); }
+@media (max-width: 780px) {
+  #range-lab .sim-layout { grid-template-columns: minmax(0, 1fr); }
+  #range-lab .sim-sidebar { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sim-gap); }
+  #range-lab .sim-sidebar .sim-ranging { grid-column: 1 / -1; }
+  #range-lab .sim-scene { height: 390px; }
+}
+@media (max-width: 460px) {
+  #range-lab .sim-header { padding-right: 0; }
+  #range-lab .sim-scene { height: 320px; }
+  #range-lab .sim-readings { grid-template-columns: 1fr; }
+  #range-lab .sim-sidebar { grid-template-columns: 1fr; }
+  #range-lab .sim-anchor-fields { grid-template-columns: 1fr; }
+}
+
+</style>
+</head>
+<body>
+<main>
+<div id="range-lab">
+  <header class="sim-header">
+    <div class="sim-title">
+      <div class="sim-kicker text-small text-muted">ESE 1110 · Localization lab</div>
+      <h2>Find the moving car</h2>
+    </div>
+    <span class="text-small text-muted">3D multilateration</span>
+  </header>
+  <div class="sim-layout">
+    <div class="sim-main">
+      <div class="sim-toolbar">
+        <button class="btn btn-primary" type="button" data-action="play">Pause</button>
+        <button class="btn" type="button" data-action="reset">Restart</button>
+        <select class="form-select sim-view" aria-label="Camera view" data-control="view">
+          <option value="orbit">3D view</option><option value="top">Top view</option><option value="side">Side view</option>
+        </select>
+      </div>
+      <div class="sim-canvas-wrap">
+        <div class="sim-live-position">
+          <span class="text-small text-muted">Simulated car position · centimeters</span>
+          <output class="tabular-nums" data-value="live-position" aria-label="Live simulated car position, x y z in centimeters" aria-live="off">x — · y — · z —</output>
+        </div>
+        <canvas class="sim-scene" role="img" aria-label="Interactive 3D scene: a moving car, four surveyed transmitters, measured distance beams, and an independently calculated position. Drag to orbit; scroll to zoom. Use the camera menu as a keyboard alternative.">3D car localization. Position coordinates and measured distances are provided in the tables below.</canvas>
+      </div>
+      <div class="sim-legend text-small">
+        <span><i class="sim-dot" aria-hidden="true"></i>Actual car</span>
+        <span><i class="sim-diamond" aria-hidden="true"></i>Calculated position</span>
+        <span><i class="sim-beam" aria-hidden="true"></i>Distance readings</span>
+      </div>
+      <div class="sim-readings">
+        <div><span class="text-small text-muted">Actual at sample · x, y, z (cm)</span><output class="sim-reading-value tabular-nums" data-value="actual">—</output></div>
+        <div><span class="text-small text-muted">Calculated · x, y, z (cm)</span><output class="sim-reading-value tabular-nums" data-value="estimated">—</output></div>
+        <div><span class="text-small text-muted">3D position error</span><output class="sim-reading-value tabular-nums" data-value="error">—</output><span class="sim-reading-sub text-small text-muted tabular-nums" data-value="rmse">RMSE —</span></div>
+      </div>
+      <div class="sim-telemetry text-small text-muted tabular-nums"><span data-value="clock">0.0 s</span><span data-value="samples">0 samples</span><span>World coordinates · centimeters · z up</span></div>
+      <div class="sim-status text-small" data-value="status" role="status" aria-live="polite"></div>
+    </div>
+    <aside class="sim-sidebar" aria-label="Simulation settings and distance readings">
+      <section class="sim-section">
+        <label class="sim-label form-label" for="range-noise">Range noise σ <output class="tabular-nums" data-value="noise">15 cm</output></label>
+        <input class="form-range" type="range" id="range-noise" min="0" max="200" step="5" value="15" data-control="noise">
+        <label class="sim-label form-label" for="range-speed">Car speed <output class="tabular-nums" data-value="speed">400 cm/s</output></label>
+        <input class="form-range" type="range" id="range-speed" min="100" max="1200" step="50" value="400" data-control="speed">
+      </section>
+      <section class="sim-section">
+        <label class="form-label" for="range-model">Position model</label>
+        <select id="range-model" class="form-select" data-control="model"><option value="car" selected>Car · 3 beacons, known height 165 cm</option><option value="3d">Full 3D · four transmitters</option></select>
+        <label class="form-label" for="range-rate">Reading rate</label>
+        <select id="range-rate" class="form-select" data-control="rate"><option value="2">2 readings / second</option><option value="10" selected>10 readings / second</option><option value="30">30 readings / second</option></select>
+        <label class="form-check"><input class="form-check-input" type="checkbox" data-control="shells"><span class="form-check-label">Show distance spheres</span></label>
+        <label class="form-check"><input class="form-check-input" type="checkbox" data-control="raised" disabled><span class="form-check-label">Elevated road</span></label>
+      </section>
+      <section class="sim-section sim-ranging">
+        <h3>Known transmitters</h3>
+        <table class="table table-sm">
+          <thead><tr><th>Location (cm)</th><th class="text-end">Range</th><th class="text-end">Residual</th></tr></thead>
+          <tbody data-value="ranges"></tbody>
+        </table>
+      </section>
+    </aside>
+  </div>
+  <details class="sim-edit">
+    <summary class="cursor-interaction">Edit transmitter locations</summary>
+    <form data-form="anchors">
+      <div class="sim-anchor-fields" data-value="anchor-fields"></div>
+      <div class="sim-anchor-actions"><button class="btn" type="submit">Apply locations</button><button class="btn btn-ghost" type="button" data-action="restore">Restore defaults</button><span class="text-small text-muted" data-value="geometry-hint">At least three locations, noncollinear in x and y. Receiver height fixed at 165 cm.</span></div>
+      <div class="text-small text-destructive" role="alert" data-value="validation"></div>
+    </form>
+  </details>
+</div>
+
+<details class="sim-method"><summary>How the position is calculated</summary><p>Each transmitter has a known (x, y, z) location. Its simulated reading is the true Euclidean distance to the car’s roof receiver plus independent Gaussian noise with standard deviation σ. The solver receives only transmitter locations and measured ranges. A linearized sphere intersection initializes a damped nonlinear least-squares fit. Full 3D mode estimates all three coordinates with four noncoplanar transmitters. Car mode supplies a constant 165 cm receiver height and solves x/y with three or more horizontally noncollinear transmitters.</p><p>The diamond shows the latest calculated position; the car continues moving between readings. Position error compares the estimate with ground truth at that same sample time. RMSE includes valid fixes since restart or the last noise, geometry, road, or reading-rate change. Residual is measured range minus the range predicted by the calculated position. Coordinates use centimeters with z pointing up. The road changes receiver height from 165 to 325 cm; in Full 3D mode the solver has no road or height constraint. Car mode uses a flat road and the configured constant height.</p><p>This is an idealized range sensor model, not a radio propagation or ultrasonic timing model. It excludes multipath, occlusion, clock error, and packet loss. Four noncoplanar transmitters are required for a unique unconstrained 3D fix; poor height geometry can amplify vertical error.</p></details>
+</main>
+<script>
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.RangeSimulation = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+  // World coordinates, ranges, noise, and errors use cm; speed uses cm/s.
+  const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
+  const DEFAULT_ANCHORS = [
+    { id: 'T1', position: [-2600, -2000, 400], enabled: true },
+    { id: 'T2', position: [2600, -2000, 700], enabled: true },
+    { id: 'T3', position: [2600, 2000, 400], enabled: true },
+    { id: 'T4', position: [-2600, 2000, 1100], enabled: true }
+  ];
+  function solve3(matrix, rhs) {
+    const m = matrix.map((row, i) => [...row, rhs[i]]);
+    const scale = Math.max(...matrix.flat().map(Math.abs));
+    if (!Number.isFinite(scale) || scale === 0) return null;
+    for (let k = 0; k < 3; k++) {
+      let pivot = k;
+      for (let i = k + 1; i < 3; i++) if (Math.abs(m[i][k]) > Math.abs(m[pivot][k])) pivot = i;
+      if (Math.abs(m[pivot][k]) < scale * 1e-11) return null;
+      [m[pivot], m[k]] = [m[k], m[pivot]];
+      const divisor = m[k][k];
+      for (let j = k; j < 4; j++) m[k][j] /= divisor;
+      for (let i = 0; i < 3; i++) {
+        if (i === k) continue;
+        const factor = m[i][k];
+        for (let j = k; j < 4; j++) m[i][j] -= factor * m[k][j];
+      }
+    }
+    const answer = m.map(row => row[3]);
+    return answer.every(Number.isFinite) ? answer : null;
+  }
+  function normalEquations(rows, rhs) {
+    const matrix = Array.from({ length: 3 }, () => [0, 0, 0]);
+    const vector = [0, 0, 0];
+    rows.forEach((row, i) => {
+      for (let j = 0; j < 3; j++) {
+        vector[j] += row[j] * rhs[i];
+        for (let k = 0; k < 3; k++) matrix[j][k] += row[j] * row[k];
+      }
+    });
+    return { matrix, vector };
+  }
+  // The estimator receives ONLY surveyed transmitter coordinates and measured ranges.
+  // No ground truth, road height, or motion path is available to this function.
+  function estimatePosition(positions, ranges, knownHeight = null) {
+    const constrained = knownHeight !== null;
+    if (constrained && !Number.isFinite(knownHeight)) return { position: null, reason: 'The known car height must be finite.' };
+    if (positions.length < (constrained ? 3 : 4)) return { position: null, reason: constrained ? 'At least three transmitters are needed with a known car height.' : 'At least four transmitters are needed for a unique 3D fix.' };
+    if (positions.length !== ranges.length || positions.some(p => p.length !== 3 || !p.every(Number.isFinite)) || ranges.some(r => !Number.isFinite(r) || r < 0)) {
+      return { position: null, reason: 'Invalid transmitter coordinates or range readings.' };
+    }
+    const p0 = positions[0], r0 = ranges[0];
+    const rows = positions.slice(1).map(p => p.map((v, j) => 2 * (v - p0[j])));
+    const rhs = positions.slice(1).map((p, i) => dot(p, p) - dot(p0, p0) + r0 * r0 - ranges[i + 1] ** 2);
+    if (constrained) {
+      rows.forEach((row,i) => { rhs[i] -= row[2] * knownHeight; row[2] = 0; });
+      rows.push([0,0,1]); rhs.push(knownHeight);
+    }
+    const linear = normalEquations(rows, rhs);
+    let p = solve3(linear.matrix, linear.vector);
+    if (!p) return { position: null, reason: constrained ? 'Transmitter geometry is degenerate. Use three locations that are noncollinear in x and y.' : 'Transmitter geometry is degenerate. Use four noncoplanar locations.' };
+    const cost = q => positions.reduce((s, a, i) => s + (distance(q, a) - ranges[i]) ** 2, 0);
+    let currentCost = cost(p), damping = 0.001;
+    for (let iteration = 0; iteration < 60; iteration++) {
+      const jacobian = [], residuals = [];
+      positions.forEach((a, i) => {
+        const d = Math.max(distance(p, a), 1e-9);
+        jacobian.push(p.map((v, j) => constrained && j === 2 ? 0 : (v - a[j]) / d));
+        residuals.push(ranges[i] - d);
+      });
+      if (constrained) { jacobian.push([0,0,1]); residuals.push(knownHeight-p[2]); }
+      const normal = normalEquations(jacobian, residuals);
+      if (Math.hypot(...normal.vector) < 1e-10) break;
+      for (let j = 0; j < 3; j++) normal.matrix[j][j] += damping;
+      const delta = solve3(normal.matrix, normal.vector);
+      if (!delta) break;
+      const candidate = p.map((v, j) => v + delta[j]);
+      const candidateCost = cost(candidate);
+      if (candidateCost < currentCost) {
+        p = candidate;
+        const improvement = currentCost - candidateCost;
+        currentCost = candidateCost;
+        damping = Math.max(damping / 3, 1e-12);
+        if (Math.hypot(...delta) < 1e-8 || improvement < 1e-13) break;
+      } else damping = Math.min(damping * 5, 1e12);
+    }
+    const residuals = positions.map((a, i) => ranges[i] - distance(p, a));
+    return { position: p, residuals, residualRms: Math.sqrt(currentCost / positions.length), reason: null };
+  }
+  function createRandom(seed = 1110) {
+    let state = seed >>> 0;
+    const uniform = () => {
+      state = (1664525 * state + 1013904223) >>> 0;
+      return (state + 0.5) / 4294967296;
+    };
+    return { gaussian: () => Math.sqrt(-2 * Math.log(uniform())) * Math.cos(2 * Math.PI * uniform()) };
+  }
+  function roadHeight(theta, raised = true) { return raised ? 160 * (1 + Math.sin(theta)) / 2 : 0; }
+  function routePosition(theta, raised = true) {
+    return [1800 * Math.cos(theta) + 200 * Math.cos(2 * theta), 1200 * Math.sin(theta), roadHeight(theta, raised) + 165];
+  }
+  function routeDerivative(theta, raised = true) {
+    return [-1800 * Math.sin(theta) - 400 * Math.sin(2 * theta), 1200 * Math.cos(theta), raised ? 80 * Math.cos(theta) : 0];
+  }
+  class Simulation {
+    constructor(options = {}) {
+      this.anchors = DEFAULT_ANCHORS.map(a => ({ ...a, position: [...a.position] }));
+      this.noise = options.noise ?? 15;
+      this.speed = options.speed ?? 400;
+      this.rate = options.rate ?? 10;
+      // Team 15 has 3 beacons, so the default is the known-height car model (3 transmitters). '3d' still needs 4.
+      this.mode = options.mode ?? 'car';
+      this.raised = this.mode === 'car' ? false : options.raised ?? true;
+      if (this.mode === 'car') this.anchors[3].enabled = false;
+      this.reset();
+    }
+    reset() {
+      this.theta = 0.8; this.time = 0; this.accumulator = 0; this.sampleAccumulator = 0;
+      this.random = createRandom(1110); this.clearStatistics(); this.sample();
+    }
+    clearStatistics() { this.samples = 0; this.sumSquaredError = 0; this.trail = []; }
+    get actual() { return routePosition(this.theta, this.raised); }
+    sample() {
+      const actual = this.actual;
+      const active = this.anchors.filter(a => a.enabled);
+      const ranges = active.map(a => Math.max(0.1, distance(a.position, actual) + this.noise * this.random.gaussian()));
+      const fix = estimatePosition(active.map(a => a.position), ranges, this.mode === 'car' ? 165 : null);
+      const error = fix.position ? distance(actual, fix.position) : null;
+      if (error !== null) { this.samples++; this.sumSquaredError += error * error; }
+      this.reading = { actual, active, ranges, ...fix, error, time: this.time,
+        rmse: this.samples ? Math.sqrt(this.sumSquaredError / this.samples) : null };
+      this.trail.push({ actual: [...actual], estimated: fix.position ? [...fix.position] : null });
+      if (this.trail.length > 180) this.trail.shift();
+      return this.reading;
+    }
+    advance(seconds) {
+      this.accumulator += Math.min(Math.max(seconds, 0), 0.15);
+      const step = 1 / 120;
+      let changed = false;
+      while (this.accumulator >= step - 1e-12) {
+        this.accumulator -= step;
+        this.theta = (this.theta + this.speed * step / Math.hypot(...routeDerivative(this.theta, this.raised))) % (2 * Math.PI);
+        this.time += step; this.sampleAccumulator += step;
+        if (this.sampleAccumulator >= 1 / this.rate - 1e-12) {
+          this.sampleAccumulator -= 1 / this.rate;
+          this.sample(); changed = true;
+        }
+      }
+      return changed;
+    }
+  }
+  return { distance, solve3, estimatePosition, createRandom, DEFAULT_ANCHORS, routePosition, routeDerivative, roadHeight, Simulation };
+});
+
+</script>
+<script>
+(function () {
+  'use strict';
+  const root = document.getElementById('range-lab');
+  if (!root || !globalThis.RangeSimulation) return;
+  const { Simulation, DEFAULT_ANCHORS, roadHeight, routePosition, routeDerivative } = globalThis.RangeSimulation;
+  const sim = new Simulation();
+  // Team 15: car mode = our 3 real beacons, so T4 is hidden there (it only exists for the 4-transmitter 3D model).
+  const shown = () => sim.mode === 'car' ? sim.anchors.slice(0, 3) : sim.anchors;
+  const canvas = root.querySelector('canvas');
+  const ctx = canvas.getContext('2d');
+  if (!ctx) { root.querySelector('[data-value="status"]').textContent = 'A canvas-capable browser is required.'; return; }
+  const get = name => root.querySelector(`[data-value="${name}"]`);
+  const control = name => root.querySelector(`[data-control="${name}"]`);
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let playing = !reducedMotion, shells = false;
+  let camera = { azimuth: -0.9, elevation: 0.77, radius: 7900 };
+  let width = 600, height = 430, pixelRatio = 1, lastTime = null, drawItems = [], palette;
+  let lastAnnouncement = '', lastUiTime = -1, lastSavedState = null, lastLiveUiTime = -Infinity;
+  const add = (a, b) => a.map((v, i) => v + b[i]);
+  const sub = (a, b) => a.map((v, i) => v - b[i]);
+  const mul = (a, s) => a.map(v => v * s);
+  const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const unit = a => mul(a, 1 / (Math.hypot(...a) || 1));
+  const lerp = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+  const format = v => Math.abs(v) < 0.005 ? '0.00' : v.toFixed(2);
+  const coords = p => p.map(format).join(', ');
+  // Resolve inherited CSS colors through a canvas, including modern CSS color syntax.
+  const colorCanvas = document.createElement('canvas'); colorCanvas.width = colorCanvas.height = 1;
+  const colorContext = colorCanvas.getContext('2d', { willReadFrequently: true });
+  const colorProbe = document.createElement('span'); colorProbe.hidden = true; root.appendChild(colorProbe);
+  function rgb(variable) {
+    colorProbe.style.color = `var(${variable})`;
+    const resolved = getComputedStyle(colorProbe).color;
+    colorContext.clearRect(0, 0, 1, 1); colorContext.fillStyle = resolved; colorContext.fillRect(0, 0, 1, 1);
+    return Array.from(colorContext.getImageData(0, 0, 1, 1).data).slice(0, 3);
+  }
+  const rgba = (c, alpha = 1) => `rgba(${c.map(Math.round).join(',')},${alpha})`;
+  const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+  function updatePalette() {
+    palette = { background: rgb('--background'), foreground: rgb('--foreground'), muted: rgb('--muted'),
+      secondary: rgb('--muted-foreground'), border: rgb('--border'), car: rgb('--viz-series-1'),
+      estimate: rgb('--viz-series-2'), beam: rgb('--viz-series-3') };
+  }
+  updatePalette();
+  new MutationObserver(updatePalette).observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] });
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', updatePalette);
+  function resize() {
+    const rect = canvas.getBoundingClientRect(); width = Math.max(rect.width, 1); height = Math.max(rect.height, 1);
+    pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(width * pixelRatio); canvas.height = Math.round(height * pixelRatio);
+  }
+  new ResizeObserver(resize).observe(canvas); resize();
+  let eye, forward, right, up, focal;
+  function setCamera() {
+    const target = [0, 0, 200];
+    eye = add(target, [camera.radius * Math.cos(camera.elevation) * Math.cos(camera.azimuth), camera.radius * Math.cos(camera.elevation) * Math.sin(camera.azimuth), camera.radius * Math.sin(camera.elevation)]);
+    forward = unit(sub(target, eye)); right = unit(cross(forward, [0, 0, 1])); up = cross(right, forward);
+    focal = Math.min(width * 1.08, height * 1.45);
+  }
+  function project(p) {
+    const delta = sub(p, eye), depth = dot(delta, forward);
+    if (depth < 200) return null;
+    return { x: width / 2 + dot(delta, right) * focal / depth,
+      y: height * .53 - dot(delta, up) * focal / depth, depth, scale: focal / depth };
+  }
+  function line(points, color, alpha = 1, lineWidth = 1, dash = []) {
+    const projected = points.map(project);
+    if (projected.some(p => !p)) return;
+    const depth = projected.reduce((s, p) => s + p.depth, 0) / projected.length;
+    drawItems.push({ depth, draw() {
+      ctx.beginPath(); projected.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+      ctx.strokeStyle = rgba(color, alpha); ctx.lineWidth = lineWidth; ctx.setLineDash(dash); ctx.stroke(); ctx.setLineDash([]);
+    } });
+  }
+  function polygon(points, color, alpha = 1, shade = true) {
+    const projected = points.map(project); if (projected.some(p => !p)) return;
+    const normal = unit(cross(sub(points[1], points[0]), sub(points[2], points[0])));
+    const light = shade ? .62 + .38 * Math.abs(dot(normal, unit([-.5, -.8, 1]))) : 1;
+    const fill = shade ? mix(palette.background, color, light) : color;
+    drawItems.push({ depth: projected.reduce((s, p) => s + p.depth, 0) / projected.length, draw() {
+      ctx.beginPath(); projected.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath();
+      ctx.fillStyle = rgba(fill, alpha); ctx.fill();
+    } });
+  }
+  function circle3(center, radius, color, alpha = 1, plane = 'xy', segments = 48, lineWidth = 1) {
+    const points = [];
+    for (let i = 0; i <= segments; i++) {
+      const t = i / segments * Math.PI * 2, a = radius * Math.cos(t), b = radius * Math.sin(t);
+      points.push(add(center, plane === 'xy' ? [a, b, 0] : plane === 'xz' ? [a, 0, b] : [0, a, b]));
+    }
+    line(points, color, alpha, lineWidth);
+  }
+  function box(center, size, color, yaw = 0, alpha = 1) {
+    const transform = p => [center[0] + p[0] * Math.cos(yaw) - p[1] * Math.sin(yaw), center[1] + p[0] * Math.sin(yaw) + p[1] * Math.cos(yaw), center[2] + p[2]];
+    const v = [[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]].map(p => transform(p.map((x, i) => x * size[i] / 2)));
+    [[0,1,2,3],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7],[4,5,6,7]].forEach(face => polygon(face.map(i => v[i]), color, alpha));
+  }
+  function marker(point, color, radius = 3, diamond = false) {
+    const p = project(point); if (!p) return;
+    drawItems.push({ depth: p.depth - 5, draw() {
+      ctx.fillStyle = rgba(color); ctx.beginPath();
+      if (diamond) { ctx.moveTo(p.x, p.y - radius); ctx.lineTo(p.x + radius, p.y); ctx.lineTo(p.x, p.y + radius); ctx.lineTo(p.x - radius, p.y); ctx.closePath(); }
+      else ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+      ctx.fill();
+    } });
+  }
+  function label(point, text, secondary = '', dx = 0, dy = -14) {
+    const p = project(point); if (!p || p.x < -30 || p.x > width + 30 || p.y < -30 || p.y > height + 30) return;
+    const base = parseFloat(getComputedStyle(root).getPropertyValue('--font-size-base')) || 14;
+    const fontSize = Math.max(11, base * .86);
+    ctx.font = `400 ${fontSize}px ${getComputedStyle(root).fontFamily}`;
+    const textWidth = Math.max(ctx.measureText(text).width, secondary ? ctx.measureText(secondary).width : 0);
+    const x = Math.min(width - textWidth / 2 - 6, Math.max(textWidth / 2 + 6, p.x + dx));
+    const y = Math.max(16, Math.min(height - (secondary ? 25 : 8), p.y + dy));
+    ctx.fillStyle = rgba(palette.background, .9); ctx.fillRect(x - textWidth / 2 - 4, y - fontSize, textWidth + 8, secondary ? fontSize * 2 + 6 : fontSize + 5);
+    ctx.textAlign = 'center'; ctx.fillStyle = rgba(palette.foreground); ctx.fillText(text, x, y);
+    if (secondary) { ctx.fillStyle = rgba(palette.secondary); ctx.fillText(secondary, x, y + fontSize + 3); }
+  }
+  function roadEdge(theta, offset) {
+    const p = routePosition(theta, sim.raised), derivative = routeDerivative(theta, sim.raised);
+    const n = Math.hypot(derivative[0], derivative[1]);
+    return [p[0] - derivative[1] / n * offset, p[1] + derivative[0] / n * offset, roadHeight(theta, sim.raised) + 6];
+  }
+  function drawWorld() {
+    const ground = mix(palette.background, palette.muted, .5);
+    polygon([[-3200,-2600,-10],[3200,-2600,-10],[3200,2600,-10],[-3200,2600,-10]], ground, 1, false);
+    // The ground is a background surface, not an object at its average depth.
+    drawItems[drawItems.length - 1].depth = Infinity;
+    for (let x = -3000; x <= 3000; x += 500) line([[x,-2500,0],[x,2500,0]], palette.border, .38);
+    for (let y = -2500; y <= 2500; y += 500) line([[-3000,y,0],[3000,y,0]], palette.border, .38);
+    const road = mix(palette.background, palette.foreground, .12);
+    for (let i = 0; i < 120; i++) {
+      const a = i / 120 * Math.PI * 2, b = (i + 1) / 120 * Math.PI * 2;
+      polygon([roadEdge(a, -210), roadEdge(b, -210), roadEdge(b, 210), roadEdge(a, 210)], road, 1, false);
+      if (i % 4 < 2) line([roadEdge(a, 0), roadEdge(b, 0)], palette.secondary, .5);
+      line([roadEdge(a, -210), roadEdge(b, -210)], palette.secondary, .3);
+      line([roadEdge(a, 210), roadEdge(b, 210)], palette.secondary, .3);
+    }
+    const origin = [-3000, -2400, 8];
+    line([origin, [3100,-2400,8]], palette.secondary, .6);
+    line([origin, [-3000,2400,8]], palette.secondary, .6);
+    line([origin, [-3000,-2400,1400]], palette.secondary, .6);
+    for (let x = -2000; x <= 2000; x += 1000) line([[x,-2400,8],[x,-2350,8]], palette.secondary, .6);
+  }
+  function drawTransmitters() {
+    shown().forEach(anchor => {
+      const p = anchor.position, color = anchor.enabled ? palette.beam : palette.secondary;
+      const base = [p[0], p[1], 0];
+      box([p[0],p[1],20], [160,160,40], palette.muted);
+      line([base, p], palette.secondary, .8, 2);
+      box(p, [70,70,70], color);
+      if (!anchor.enabled) return;
+      circle3(p, 90, color, .55); circle3(p, 150, color, .2);
+      const idx = sim.reading.active.findIndex(a => a.id === anchor.id);
+      if (idx < 0) return;
+      // Beams terminate at the receiver's current physical location; ranges and fixes update at the chosen sample rate.
+      line([p, sim.actual], color, .36, 1, [4,5]);
+      const phase = (sim.time * .7 + idx * .2) % 1;
+      marker(lerp(p, sim.actual, phase), color, 2.5);
+      if (shells) for (const plane of ['xy','xz','yz']) circle3(p, sim.reading.ranges[idx], color, .17, plane, 64);
+    });
+  }
+  function drawTrails() {
+    for (let i = 1; i < sim.trail.length; i++) {
+      const a = sim.trail[i-1], b = sim.trail[i];
+      const alpha = i / sim.trail.length;
+      line([a.actual, b.actual], palette.car, alpha * .55, 1.4);
+      if (a.estimated && b.estimated && i % 2) line([a.estimated, b.estimated], palette.estimate, alpha * .65, 1.3);
+    }
+  }
+  function drawCar() {
+    const p = sim.actual, base = p[2] - 165, derivative = routeDerivative(sim.theta, sim.raised);
+    const yaw = Math.atan2(derivative[1], derivative[0]);
+    const at = (x,y,z) => [p[0] + x * Math.cos(yaw) - y * Math.sin(yaw), p[1] + x * Math.sin(yaw) + y * Math.cos(yaw), base + z];
+    // Wheels, body, cabin and roof-mounted receiver are real 3D geometry.
+    for (const x of [-115,115]) for (const y of [-94,94]) {
+      box(at(x,y,42), [65,25,65], mix(palette.background, palette.foreground, .1), yaw);
+      box(at(x,y*1.02,42), [27,27,27], palette.secondary, yaw);
+    }
+    box(at(0,0,72), [370,180,65], palette.car, yaw);
+    box(at(-25,0,117), [195,158,55], mix(palette.car, palette.foreground, .24), yaw);
+    box(at(72,0,118), [8,142,43], mix(palette.background, palette.beam, .3), yaw);
+    for (const y of [-79.7,79.7]) box(at(-25,y,119), [160,3.5,32], mix(palette.background, palette.beam, .3), yaw);
+    for (const y of [-64,64]) box(at(186,y,78), [3.5,35,22], palette.foreground, yaw);
+    line([at(0,0,145), p], palette.foreground, .9, 1.5); marker(p, palette.car, 3.5);
+    if (sim.reading.position) {
+      const e = sim.reading.position;
+      line([[e[0],e[1],0], e], palette.estimate, .45, 1, [3,4]);
+      circle3([e[0],e[1],8], 90, palette.estimate, .7);
+      line([sim.reading.actual, e], palette.estimate, .9, 2);
+      // An overlay marker keeps the independent fix visible even when it coincides with the car.
+    }
+  }
+  function render() {
+    ctx.setTransform(pixelRatio,0,0,pixelRatio,0,0); ctx.clearRect(0,0,width,height);
+    ctx.fillStyle = rgba(palette.background); ctx.fillRect(0,0,width,height);
+    setCamera(); drawItems = [];
+    drawWorld(); drawTransmitters(); drawTrails(); drawCar();
+    drawItems.sort((a,b) => b.depth - a.depth); drawItems.forEach(item => item.draw());
+    if (sim.reading.position) {
+      const p = project(sim.reading.position);
+      if (p) {
+        const r = 8; ctx.beginPath(); ctx.moveTo(p.x,p.y-r); ctx.lineTo(p.x+r,p.y); ctx.lineTo(p.x,p.y+r); ctx.lineTo(p.x-r,p.y); ctx.closePath();
+        ctx.strokeStyle = rgba(palette.estimate); ctx.lineWidth = 2; ctx.stroke();
+      }
+    }
+    shown().forEach(a => {
+      const detail = width > 420 ? `(${a.position.join(', ')}) cm` : '';
+      label(a.position, `${a.id}${a.enabled ? '' : ' · off'}`, detail, 0, -16);
+    });
+    label([3100,-2400,8], 'x (cm)', '', 0, 16); label([-3000,2400,8], 'y (cm)', '', 0, 16); label([-3000,-2400,1400], 'z (cm)', '', 0, -9);
+  }
+  function rangeRows() {
+    get('ranges').replaceChildren(...shown().map(anchor => {
+      const row = document.createElement('tr'); row.dataset.anchor = anchor.id;
+      const idCell = document.createElement('td'), rangeCell = document.createElement('td'), residualCell = document.createElement('td');
+      const name = document.createElement('span'); name.className = 'sim-transmitter-id'; name.textContent = anchor.id;
+      const position = document.createElement('span'); position.className = 'sim-coordinates text-muted tabular-nums'; position.textContent = anchor.position.join(', ');
+      idCell.append(name, position); rangeCell.className = residualCell.className = 'text-end tabular-nums';
+      rangeCell.dataset.range = anchor.id; residualCell.dataset.residual = anchor.id;
+      row.append(idCell,rangeCell,residualCell); return row;
+    }));
+  }
+  function updateUi(force = false) {
+    const r = sim.reading;
+    if (!force && sim.time - lastUiTime < .08) return;
+    lastUiTime = sim.time;
+    get('actual').textContent = coords(r.actual);
+    get('estimated').textContent = r.position ? coords(r.position) : 'No 3D fix';
+    get('error').textContent = r.error === null ? '—' : `${r.error.toFixed(3)} cm`;
+    get('rmse').textContent = r.rmse === null ? 'RMSE —' : `RMSE ${r.rmse.toFixed(3)} cm`;
+    get('clock').textContent = `t = ${r.time.toFixed(1)} s`;
+    get('samples').textContent = `${sim.samples} ${sim.samples === 1 ? 'fix' : 'fixes'} · ${r.active.length}/${shown().length} transmitters`;
+    get('geometry-hint').textContent = sim.mode === 'car' ? 'At least three locations, noncollinear in x and y. Receiver height fixed at 165 cm.' : 'Four noncoplanar locations for a unique 3D fix.';
+    shown().forEach(a => {
+      const i = r.active.findIndex(active => active.id === a.id);
+      root.querySelector(`[data-range="${a.id}"]`).textContent = i < 0 ? 'Off' : `${r.ranges[i].toFixed(2)} cm`;
+      const residual = i < 0 || !r.position ? null : r.residuals[i];
+      root.querySelector(`[data-residual="${a.id}"]`).textContent = residual === null ? '—' : Math.abs(residual) < .005 ? '0.00 cm' : `${residual > 0 ? '+' : ''}${residual.toFixed(2)} cm`;
+    });
+    const announcement = r.reason || (playing ? 'Tracking · drag to orbit, scroll to zoom' : 'Paused');
+    if (announcement !== lastAnnouncement) { get('status').textContent = announcement; lastAnnouncement = announcement; }
+    root.querySelector('[data-action="play"]').textContent = playing ? 'Pause' : 'Play';
+  }
+  function anchorFields() {
+    get('anchor-fields').replaceChildren(...shown().map((a,i) => {
+      const fieldset = document.createElement('fieldset'); fieldset.className = 'sim-anchor';
+      const legend = document.createElement('legend'); legend.textContent = a.id; fieldset.appendChild(legend);
+      const enabledLabel = document.createElement('label'); enabledLabel.className = 'form-check';
+      const enabled = document.createElement('input'); enabled.type = 'checkbox'; enabled.className = 'form-check-input'; enabled.checked = a.enabled; enabled.name = `${a.id}-enabled`;
+      const caption = document.createElement('span'); caption.className = 'form-check-label'; caption.textContent = 'Transmitting'; enabledLabel.append(enabled,caption); fieldset.append(enabledLabel);
+      const fields = document.createElement('div'); fields.className = 'sim-xyz-fields';
+      ['x','y','z'].forEach((axis,j) => {
+        const labelEl = document.createElement('label'); labelEl.className = 'form-label'; labelEl.textContent = `${axis} (cm)`;
+        const input = document.createElement('input'); input.type = 'number'; input.className = 'form-control'; input.name = `${a.id}-${axis}`; input.value = a.position[j]; input.step = '10'; input.min = j === 2 ? '0' : '-4000'; input.max = j === 2 ? '2500' : '4000'; input.required = true;
+        labelEl.appendChild(input); fields.appendChild(labelEl);
+      }); fieldset.appendChild(fields); return fieldset;
+    }));
+  }
+  function resetStatistics() { sim.clearStatistics(); sim.sample(); rangeRows(); updateUi(true); }
+  function saveState() {
+    const snapshot = {
+      modelContent: { lengthUnit: 'cm', noiseSigmaCm: sim.noise, carSpeedCmPerSecond: sim.speed, readingRateHz: sim.rate, positionMode: sim.mode, elevatedRoad: sim.raised, anchors: sim.anchors },
+      privateContent: { playing, shells, camera }
+    };
+    lastSavedState = JSON.stringify(snapshot);
+    if (window.openai?.setWidgetState) window.openai.setWidgetState(snapshot).catch(() => {});
+  }
+  function applyState(state) {
+    if (!state || typeof state !== 'object' || JSON.stringify(state) === lastSavedState) return;
+    const model = state.modelContent || {}, privateState = state.privateContent || {};
+    // Ignore old snapshots whose coordinates and camera used another unit.
+    if (model.lengthUnit !== 'cm') return;
+    if (Number.isFinite(model.noiseSigmaCm)) sim.noise = Math.max(0, Math.min(200, model.noiseSigmaCm));
+    if (Number.isFinite(model.carSpeedCmPerSecond)) sim.speed = Math.max(100, Math.min(1200, model.carSpeedCmPerSecond));
+    if ([2,10,30].includes(model.readingRateHz)) sim.rate = model.readingRateHz;
+    if (['car','3d'].includes(model.positionMode)) sim.mode = model.positionMode;
+    if (typeof model.elevatedRoad === 'boolean') sim.raised = model.elevatedRoad;
+    if (sim.mode === 'car') sim.raised = false;
+    if (Array.isArray(model.anchors) && model.anchors.length === 4 && model.anchors.every((a,i) => a.id === DEFAULT_ANCHORS[i].id && Array.isArray(a.position) && a.position.length === 3 && a.position.every((v,j) => Number.isFinite(v) && (j===2 ? v>=0 && v<=2500 : Math.abs(v)<=4000)) && typeof a.enabled === 'boolean')) sim.anchors = model.anchors.map(a=>({...a,position:[...a.position]}));
+    if (typeof privateState.playing === 'boolean') playing = privateState.playing;
+    if (typeof privateState.shells === 'boolean') shells = privateState.shells;
+    const c = privateState.camera;
+    if (c && ['azimuth','elevation','radius'].every(k => Number.isFinite(c[k]))) camera = { azimuth: c.azimuth, elevation: Math.max(.1,Math.min(1.55,c.elevation)), radius: Math.max(4800,Math.min(15000,c.radius)) };
+    control('noise').value = sim.noise; control('speed').value = sim.speed; control('rate').value = sim.rate; control('raised').checked = sim.raised; control('shells').checked = shells;
+    control('model').value = sim.mode; control('raised').disabled = sim.mode === 'car';
+    get('noise').textContent = `${sim.noise.toFixed(2)} cm`; get('speed').textContent = `${sim.speed.toFixed(1)} cm/s`;
+    sim.sampleAccumulator = 0; resetStatistics(); anchorFields();
+  }
+  root.querySelector('[data-action="play"]').addEventListener('click', () => { playing = !playing; lastTime = null; updateUi(true); saveState(); });
+  root.querySelector('[data-action="reset"]').addEventListener('click', () => { sim.reset(); lastTime = null; updateUi(true); saveState(); });
+  control('noise').addEventListener('input', event => { sim.noise = +event.target.value; get('noise').textContent = `${sim.noise.toFixed(2)} cm`; resetStatistics(); });
+  control('noise').addEventListener('change', saveState);
+  control('speed').addEventListener('input', event => { sim.speed = +event.target.value; get('speed').textContent = `${sim.speed.toFixed(1)} cm/s`; });
+  control('speed').addEventListener('change', saveState);
+  control('rate').addEventListener('change', event => { sim.rate = +event.target.value; sim.sampleAccumulator = 0; resetStatistics(); saveState(); });
+  control('model').addEventListener('change', event => {
+    sim.mode = event.target.value; sim.raised = sim.mode === '3d';
+    sim.anchors.forEach((a,i) => { a.enabled = sim.mode === '3d' || i < 3; });
+    control('raised').checked = sim.raised; control('raised').disabled = sim.mode === 'car';
+    anchorFields(); resetStatistics(); rangeRows(); saveState();
+  });
+  control('shells').addEventListener('change', event => { shells = event.target.checked; saveState(); });
+  control('raised').addEventListener('change', event => { sim.raised = event.target.checked; resetStatistics(); saveState(); });
+  control('view').addEventListener('change', event => {
+    camera = event.target.value === 'top' ? { azimuth: -Math.PI/2, elevation: 1.55, radius: 8300 } : event.target.value === 'side' ? { azimuth: -Math.PI/2, elevation: .17, radius: 8000 } : { azimuth: -.9, elevation: .77, radius: 7900 }; saveState();
+  });
+  const form = root.querySelector('[data-form="anchors"]');
+  form.addEventListener('submit', event => {
+    event.preventDefault(); if (!form.reportValidity()) return;
+    const values = new FormData(form);
+    const visible = new Set(shown().map(a => a.id));   // hidden T4 (car mode) keeps its stored values
+    const anchors = sim.anchors.map(a => visible.has(a.id) ? ({ id: a.id, enabled: values.has(`${a.id}-enabled`), position: ['x','y','z'].map(axis => Number(values.get(`${a.id}-${axis}`))) }) : ({ ...a, position: [...a.position] }));
+    if (anchors.some(a => !a.position.every(Number.isFinite))) { get('validation').textContent = 'Enter finite coordinates for every transmitter.'; return; }
+    sim.anchors = anchors; get('validation').textContent = ''; resetStatistics(); saveState();
+  });
+  root.querySelector('[data-action="restore"]').addEventListener('click', () => {
+    sim.anchors = DEFAULT_ANCHORS.map((a,i) => ({ ...a, enabled: sim.mode === '3d' || i < 3, position: [...a.position] })); get('validation').textContent = ''; anchorFields(); resetStatistics(); saveState();
+  });
+  let pointer = null;
+  canvas.addEventListener('pointerdown', event => { pointer = { id: event.pointerId, x: event.clientX, y: event.clientY }; canvas.setPointerCapture(event.pointerId); });
+  canvas.addEventListener('pointermove', event => {
+    if (!pointer || event.pointerId !== pointer.id) return;
+    camera.azimuth -= (event.clientX-pointer.x)*.008;
+    camera.elevation = Math.max(.1, Math.min(1.55, camera.elevation+(event.clientY-pointer.y)*.007));
+    pointer.x=event.clientX; pointer.y=event.clientY; control('view').value='orbit';
+  });
+  const endPointer = event => { if (pointer && pointer.id===event.pointerId) { pointer=null; saveState(); } };
+  canvas.addEventListener('pointerup',endPointer); canvas.addEventListener('pointercancel',endPointer);
+  canvas.addEventListener('wheel',event => { event.preventDefault(); camera.radius=Math.max(4800,Math.min(15000,camera.radius*Math.exp(event.deltaY*.001))); }, { passive:false });
+  canvas.addEventListener('wheel', (() => { let timer; return () => { clearTimeout(timer); timer=setTimeout(saveState,200); }; })());
+  window.addEventListener('openai:set_globals', event => { if (event.detail?.globals?.widgetState) applyState(event.detail.globals.widgetState); });
+  document.addEventListener('visibilitychange', () => { lastTime = null; });
+  rangeRows(); anchorFields(); applyState(window.openai?.widgetState); updateUi(true);
+  function frame(now) {
+    if (!root.isConnected) return;
+    const dt = lastTime === null ? 0 : Math.max(0, (now-lastTime)/1000); lastTime=now;
+    if (playing && !document.hidden) { if (sim.advance(dt)) updateUi(); }
+    if (now - lastLiveUiTime >= 80) {
+      const position = sim.actual;
+      const value = position.map((v,i) => `${['x','y','z'][i]} ${format(v)}`).join(' · ');
+      const output = get('live-position');
+      if (output.textContent !== value) output.textContent = value;
+      lastLiveUiTime = now;
+    }
+    render(); requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+
+</script>
+</body>
+</html>

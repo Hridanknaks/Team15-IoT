@@ -1,0 +1,14 @@
+# Old / unused sketches (one has a real Wi-Fi password in it) - never upload
+arduino/not_used/
+arduino/mauwb_position_r4/
+
+# Created at runtime by bridge.py
+bridge/setup.json
+__pycache__/
+*.pyc
+
+# Editors / OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
